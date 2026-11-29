@@ -1,14 +1,21 @@
-// Package layout names the directories of a tool's state directory
-// (~/.ghpm, ~/.goup). Both tools lay theirs out the same way, which is what
-// lets one tidy clean either.
+// Package layout names the entries of a tool's state directory (~/.ghpm,
+// ~/.goup, ~/.gitbin). Every tool lays out the shared entries the same way,
+// which is what lets one tidy clean any of them. golie owns the entries
+// marked below; each tool adds only what it alone needs (gitbin:
+// registry/<source>/*.toml and token/<host>).
 //
-//	bin/                          the tool and its shims; the one dir on PATH
-//	vendor/wedge/                mallet and its templates; never on PATH
-//	extract/<key>/<version>/      one version of one install, unpacked
-//	extract/<key>/version         the pointer file naming the version installed, which shims are stamped through
-//	extract/<key>/.<version>.new  a version being unpacked; never there between ops
-//	download/<source>/<version>/  the release assets it was unpacked from
-//	manifest.json, .lock
+//	bin/                          golie  the tool and its shims; the one dir on PATH
+//	vendor/wedge/                 golie  mallet and its templates; never on PATH
+//	extract/<key>/<version>/      golie  one version of one install, unpacked
+//	extract/<key>/version         golie  the pointer file naming the version installed, which shims are stamped through
+//	extract/<key>/.<version>.new  golie  a version being unpacked; never there between ops
+//	download/<source>/<version>/  golie  the release assets it was unpacked from
+//	manifest.json                 golie  what is installed, and what is needed to fetch it again
+//	.lock                         golie  one process at a time
+//	config.toml                   golie  optional user preferences; each tool defines its keys
+//	cache/                        golie  disposable HTTP response cache
+//	registry/<source>/*.toml      gitbin only
+//	token/<host>                  gitbin only
 package layout
 
 import (
@@ -32,6 +39,14 @@ func (l Layout) ManifestPath() string { return filepath.Join(l.Root, "manifest.j
 
 // LockPath is the file the tool's one-process-at-a-time lock is held on.
 func (l Layout) LockPath() string { return filepath.Join(l.Root, ".lock") }
+
+// ConfigPath is the optional file of the user's preferences. It is not
+// created, and golie never reads it: each tool defines its keys.
+func (l Layout) ConfigPath() string { return filepath.Join(l.Root, "config.toml") }
+
+// CacheDir is where a tool keeps responses it can fetch again, and so can be
+// deleted at any time. It is not created.
+func (l Layout) CacheDir() string { return filepath.Join(l.Root, "cache") }
 
 // BinDir holds the tool itself and the shims it stamps: everything meant to
 // be on the user's PATH. It is created.

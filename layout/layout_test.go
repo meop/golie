@@ -19,6 +19,8 @@ func TestLayout(t *testing.T) {
 	for got, want := range map[string]string{
 		l.ManifestPath():                  filepath.Join(root, "manifest.json"),
 		l.LockPath():                      filepath.Join(root, ".lock"),
+		l.ConfigPath():                    filepath.Join(root, "config.toml"),
+		l.CacheDir():                      filepath.Join(root, "cache"),
 		l.ExtractsDir():                   filepath.Join(root, "extract"),
 		l.ExtractPath("fzf@14"):           filepath.Join(root, "extract", "fzf@14"),
 		l.VersionFilePath("fzf@14"):       filepath.Join(root, "extract", "fzf@14", "version"),

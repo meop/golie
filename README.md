@@ -21,11 +21,11 @@ go get github.com/meop/golie
 | `shim`     | Stamps and removes wedge shims, and tells a tool's own from anything else on `PATH`                                                                                              |
 | `upgrade`  | A tool upgrading itself from its GitHub releases, over plain https and checked against their signature, and only the copy its own installer placed                               |
 | `vers`     | Version strings, and pins (`14`, `14.1`, `14.1.0`) with their level                                                                                                              |
-| `manifest` | The record of what is installed: one JSON file, keyed `name` or `name@pin`, the same for every tool                                                                              |
-| `layout`   | Where a tool's state lives: `bin`, `vendor`, `extract/<key>/<version>` and its `version` file, `download/<source>/<version>`                                                     |
+| `manifest` | The record of what is installed: one JSON file of `source`, `extract` (keyed `name` or `name@pin`) and `host`, the same for every tool                                           |
+| `layout`   | Where a tool's state lives: `bin`, `vendor`, `extract/<key>/<version>` and its `version` file, `download/<source>/<version>`, `config.toml`, `cache`                             |
 | `pointer`  | The `version` file a shim is stamped through, the same on every platform                                                                                                         |
 | `journal`  | All-or-nothing installs: every step recorded with its undo, rolled back unless the manifest was written                                                                          |
-| `tidy`     | Finds and removes broken installs and orphaned shims, extract dirs and downloads, never a version a running program was started from                                             |
+| `tidy`     | Finds and removes broken installs and orphaned shims, extract dirs, downloads and host entries, never a version a running program was started from                               |
 | `running`  | The programs running, by the path each was started from, on Linux, macOS and Windows, and whether Windows holds a file one runs from                                             |
 | `ui`       | One sink for output and prompts, with deferred blank lines                                                                                                                       |
 | `lock`     | The one-process-at-a-time lock over a tool's state directory                                                                                                                     |

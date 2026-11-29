@@ -22,7 +22,7 @@ func state(t *testing.T) (*manifest.Manifest, Dirs) {
 		t.Fatal(err)
 	}
 	m := manifest.New()
-	m.Repos["fzf"] = "github.com/junegunn/fzf"
+	m.Sources["fzf"] = "github.com/junegunn/fzf"
 	install(t, m, d, "fzf", "0.70.0", "fzf", "fzf-tmux")
 	install(t, m, d, "fzf@14", "14.2.0", "fzf@14")
 	return m, d
@@ -37,7 +37,7 @@ func install(t *testing.T, m *manifest.Manifest, d Dirs, key, version string, sh
 	}
 	touch(t, filepath.Join(d.Extracts, key, "bin", "x"))
 	name, _, _ := manifest.ParseKey(key)
-	touch(t, filepath.Join(d.Downloads, layout.SourceToRelPath(m.Repos[name]), version, "asset.tar.gz"))
+	touch(t, filepath.Join(d.Downloads, layout.SourceToRelPath(m.Sources[name]), version, "asset.tar.gz"))
 	m.Extracts[key] = manifest.Entry{Version: version, Bin: bins}
 }
 
@@ -93,7 +93,7 @@ func TestBrokenMissingExtract(t *testing.T) {
 	if exists(filepath.Join(d.Downloads, "github.com", "junegunn", "fzf", "14.2.0")) {
 		t.Error("its cached download was kept")
 	}
-	if _, ok := m.Repos["fzf"]; !ok || !exists(filepath.Join(d.Bin, "fzf")) {
+	if _, ok := m.Sources["fzf"]; !ok || !exists(filepath.Join(d.Bin, "fzf")) {
 		t.Error("the other install of the package was touched")
 	}
 }
@@ -213,7 +213,7 @@ func TestOrphanDownloads(t *testing.T) {
 	}
 
 	gm := manifest.New()
-	gm.Repos["go"] = "go.dev/dl"
+	gm.Sources["go"] = "go.dev/dl"
 	gm.Extracts["go"] = manifest.Entry{Version: "1.27.2"}
 	root := filepath.Join(t.TempDir(), "download")
 	touch(t, filepath.Join(root, "go.dev", "dl", "1.27.2", "go1.27.2.tar.gz"))
@@ -226,6 +226,21 @@ func TestOrphanDownloads(t *testing.T) {
 	PruneDownloadVersion(root, "go.dev/dl", "1.27.2")
 	if exists(filepath.Join(root, "go.dev")) || !exists(root) {
 		t.Error("PruneDownloadVersion left empty parents, or took the downloads dir")
+	}
+}
+
+func TestOrphanHosts(t *testing.T) {
+	m, _ := state(t)
+	m.Hosts["github.com"] = manifest.Host{Provider: "github"}
+	m.Hosts["git.example.org"] = manifest.Host{Provider: "gitlab"}
+	if got := FindOrphanHosts(m); !slices.Equal(got, []string{"git.example.org"}) || len(m.Hosts) != 2 {
+		t.Fatalf("FindOrphanHosts = %v, left %+v", got, m.Hosts)
+	}
+	if got := PruneOrphanHosts(m); !slices.Equal(got, []string{"git.example.org"}) {
+		t.Fatalf("PruneOrphanHosts = %v", got)
+	}
+	if _, ok := m.Hosts["github.com"]; !ok || len(m.Hosts) != 1 || len(FindOrphanHosts(m)) != 0 {
+		t.Errorf("left %+v", m.Hosts)
 	}
 }
 

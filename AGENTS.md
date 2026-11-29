@@ -71,23 +71,27 @@ A tool picks the release up with `go get github.com/meop/golie@v<VERSION>`.
 - `vers/` — `SplitJunk` / `Normalize` for tags with leading junk, and `Constraint` / `ParseConstraint` for a pin and its
   level, which `manifest` keys and `layout` download dirs are built on. Matching and ordering are each tool's own:
   ghpm's semver rules, goup's go.dev names
-- `manifest/` — the record of what a tool installed, and the one file both tools keep: `repo` (package name → source)
-  and `extract` (key → pin level, version, assets, and the shim → binary and font maps). Also what a key is (`fzf`,
-  `fzf@14`), the pin level a pin holds an install to, and what a pinned install's shim is called. Its JSON field names
-  are a contract: a change to one is a change to every `~/.ghpm` and `~/.goup` in use
-- `layout/` — the directories of a state directory: `bin`, `vendor`, `extract/<key>/<version>` and the
-  `extract/<key>/version` file shims are stamped through, `download/<source>/<version>`, the manifest and the lock
+- `manifest/` — the record of what a tool installed, and the one file both tools keep: `source` (package name → source,
+  where its releases come from as a host and a path with no scheme), `extract` (key → pin level, version, assets, and
+  the shim → binary and font maps) and `host` (host → what the tool recorded about it, today only `provider`, an opaque
+  string golie never reads; left out of the file while empty). A host is a source's first path component, and one no
+  source is on is dropped, by `RemoveExtract` as it drops a source and by `tidy`. Also what a key is (`fzf`, `fzf@14`),
+  the pin level a pin holds an install to, and what a pinned install's shim is called. Its JSON field names are a
+  contract: a change to one is a change to every state directory in use, and `Load` reads no old name
+- `layout/` — the entries of a state directory: `bin`, `vendor`, `extract/<key>/<version>` and the
+  `extract/<key>/version` file shims are stamped through, `download/<source>/<version>`, the manifest, the lock,
+  `config.toml` and `cache/`. A tool adds only what it alone needs (gitbin: `registry/<source>/*.toml`, `token/<host>`)
 - `journal/` — what makes an install all or nothing: each mutation recorded with its undo before it is made, rolled back
   newest first when the op fails short of the manifest write. `Place` puts an unpacked version at its dir, beside one
   already there rather than over it; `Point` moves the version file
 - `pointer/` — the version file: a regular file naming, relative to its own, the version dir, which a wedge shim stamped
   through it reads as that dir. The same on every platform, and read the same by every process, elevated or not, where
   Windows hides from an elevated process a link a user made
-- `tidy/` — finds what the manifest does not account for (shims, extract dirs, cached downloads) and what it claims that
-  is gone (broken installs), and removes either. No output and no prompts: the tool shows what a `Find` returned and
-  asks. Inside an install it keeps the version file and the version it names. A version a running program was started
-  from is never removed: a prune keeps it with an `InUse`, and a tidy does not list it until the program has stopped.
-  Nor is a shim a program runs from, as Windows keeps one a stamp set aside (`running.Held`)
+- `tidy/` — finds what the manifest does not account for (shims, extract dirs, cached downloads, host entries) and what
+  it claims that is gone (broken installs), and removes either. No output and no prompts: the tool shows what a `Find`
+  returned and asks. Inside an install it keeps the version file and the version it names. A version a running program
+  was started from is never removed: a prune keeps it with an `InUse`, and a tidy does not list it until the program has
+  stopped. Nor is a shim a program runs from, as Windows keeps one a stamp set aside (`running.Held`)
 - `running/` — the programs running, by the path each was started from: `/proc` on Linux, `kern.procargs2` on macOS, a
   process snapshot on Windows; and `Held`, a file Windows will not delete because a program runs from it, which it names
   by the path it started from rather than the one it has now. A long-running server outlives the upgrade that replaced

@@ -143,7 +143,7 @@ func RemoveBroken(m *manifest.Manifest, b Broken, d Dirs) (changed bool, stuck [
 		return true, nil
 	}
 	name, _, _ := manifest.ParseKey(b.Key)
-	if src, ok := m.Repos[name]; ok {
+	if src, ok := m.Sources[name]; ok {
 		PruneDownloadVersion(d.Downloads, src, e.Version)
 	}
 	m.RemoveExtract(b.Key)
@@ -178,6 +178,12 @@ func FindOrphanShims(m *manifest.Manifest, binDir string, keep []string, isShim 
 	}
 	return paths
 }
+
+// FindOrphanHosts lists the manifest's host entries that no source is on.
+func FindOrphanHosts(m *manifest.Manifest) []string { return m.OrphanHosts() }
+
+// PruneOrphanHosts forgets them, and returns what it forgot.
+func PruneOrphanHosts(m *manifest.Manifest) []string { return m.PruneHosts() }
 
 // OrphanExtract is an unpacked install no manifest entry is on, or what an op
 // left staged or aside (Leftover).
@@ -307,7 +313,7 @@ func FindOrphanDownloads(m *manifest.Manifest, downloadsDir string, depth int) [
 	installed := map[string]bool{}
 	for key, e := range m.Extracts {
 		name, _, _ := manifest.ParseKey(key)
-		if src, ok := m.Repos[name]; ok {
+		if src, ok := m.Sources[name]; ok {
 			installed[src+"/"+e.Version] = true
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // Entry records one install. Its release assets are overlaid (in Assets
@@ -65,17 +66,33 @@ func (e Entry) DiscoveredFonts() []string {
 	return append(paths, e.FontDeclined...)
 }
 
-// Manifest is everything a tool records. Repos maps a package name to where
-// its releases come from; Extracts maps a key — the name, or the name and
-// what it is pinned to ("fzf@14") — to the install.
+// Host is what a tool recorded about a host its sources come from. Provider
+// is opaque here: golie stores it and never reads it.
+type Host struct {
+	Provider string `json:"provider"`
+}
+
+// HostOf is the host of a source: its first path component
+// ("github.com/a/b" is "github.com").
+func HostOf(source string) string {
+	host, _, _ := strings.Cut(source, "/")
+	return host
+}
+
+// Manifest is everything a tool records. Sources maps a package name to where
+// its releases come from, as a host and a path ("github.com/junegunn/fzf");
+// Extracts maps a key — the name, or the name and what it is pinned to
+// ("fzf@14") — to the install; Hosts maps a host to what the tool recorded
+// about it, and is left out of the file while it is empty.
 type Manifest struct {
-	Repos    map[string]string `json:"repo"`
+	Sources  map[string]string `json:"source"`
 	Extracts map[string]Entry  `json:"extract"`
+	Hosts    map[string]Host   `json:"host,omitempty"`
 }
 
 // New is a manifest with nothing installed.
 func New() *Manifest {
-	return &Manifest{Repos: map[string]string{}, Extracts: map[string]Entry{}}
+	return &Manifest{Sources: map[string]string{}, Extracts: map[string]Entry{}, Hosts: map[string]Host{}}
 }
 
 // Keys lists the installed keys, sorted.
@@ -88,8 +105,34 @@ func (m *Manifest) Keys() []string {
 	return keys
 }
 
-// RemoveExtract forgets an install, and its package's source once no other
-// install of that package is left.
+// OrphanHosts lists the hosts no source is on, sorted.
+func (m *Manifest) OrphanHosts() []string {
+	used := map[string]bool{}
+	for _, source := range m.Sources {
+		used[HostOf(source)] = true
+	}
+	var orphans []string
+	for host := range m.Hosts {
+		if !used[host] {
+			orphans = append(orphans, host)
+		}
+	}
+	slices.Sort(orphans)
+	return orphans
+}
+
+// PruneHosts forgets the hosts no source is on, and returns them, sorted.
+func (m *Manifest) PruneHosts() []string {
+	orphans := m.OrphanHosts()
+	for _, host := range orphans {
+		delete(m.Hosts, host)
+	}
+	return orphans
+}
+
+// RemoveExtract forgets an install, its package's source once no other
+// install of that package is left, and then the host of any source that
+// leaves unused.
 func (m *Manifest) RemoveExtract(key string) {
 	delete(m.Extracts, key)
 	name, _, _ := ParseKey(key)
@@ -98,12 +141,13 @@ func (m *Manifest) RemoveExtract(key string) {
 			return
 		}
 	}
-	delete(m.Repos, name)
+	delete(m.Sources, name)
+	m.PruneHosts()
 }
 
 // FindBySource returns the name already registered with source.
 func (m *Manifest) FindBySource(source string) (string, bool) {
-	for name, src := range m.Repos {
+	for name, src := range m.Sources {
 		if src == source {
 			return name, true
 		}
@@ -125,8 +169,11 @@ func Load(path string) (*Manifest, error) {
 	if err := json.Unmarshal(data, &m); err != nil {
 		return nil, err
 	}
-	if m.Repos == nil {
-		m.Repos = map[string]string{}
+	if m.Sources == nil {
+		m.Sources = map[string]string{}
+	}
+	if m.Hosts == nil {
+		m.Hosts = map[string]Host{}
 	}
 	if m.Extracts == nil {
 		m.Extracts = map[string]Entry{}

@@ -1,5 +1,5 @@
-// Package layout names the entries of a tool's state directory (~/.ghpm,
-// ~/.goup, ~/.gitbin). Every tool lays out the shared entries the same way,
+// Package layout names the entries of a tool's state directory (~/.gitbin,
+// ~/.goup). Every tool lays out the shared entries the same way,
 // which is what lets one tidy clean any of them. golie owns the entries
 // marked below; each tool adds only what it alone needs (gitbin:
 // registry/<source>/*.toml and token/<host>).

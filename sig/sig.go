@@ -11,7 +11,7 @@ import (
 )
 
 // ReleaseKey is the public key every meop release pipeline signs its
-// SHA256SUMS with: wedge's, delish's, ghpm's and goup's. It is the one thing a
+// SHA256SUMS with: wedge's, delish's, gitbin's and goup's. It is the one thing a
 // tool must already hold to trust what it downloads, so it is built in, never
 // fetched.
 //

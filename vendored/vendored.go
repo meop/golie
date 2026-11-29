@@ -1,5 +1,5 @@
 // Package vendored keeps a tool another tool vendors for its own use — wedge's
-// mallet and shim templates, ghpm's gh — at that tool's latest release.
+// mallet and shim templates, gitbin's gh — at that tool's latest release.
 //
 // Nothing here goes online behind the user's back. Ensure installs a tool only
 // where there is none, as on a new machine; Refresh is the one call that asks

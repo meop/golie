@@ -1,6 +1,6 @@
 # golie
 
-Go Library for Installing Executables. What [ghpm](https://github.com/meop/ghpm) and
+Go Library for Installing Executables. What [gitbin](https://github.com/meop/gitbin) and
 [goup](https://github.com/meop/goup) share: the parts of a tool that installs other tools, and keeps itself and its own
 helpers current.
 

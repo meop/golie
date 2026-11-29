@@ -1,6 +1,6 @@
 # AGENTS.md
 
-golie is the library ghpm and goup share. A change here changes both, so a package's behavior is documented where it
+golie is the library gitbin and goup share. A change here changes both, so a package's behavior is documented where it
 lives and tested here, not in either tool.
 
 ## After every code change
@@ -35,9 +35,9 @@ makes.
 
 To cut a release: bump the version in `VERSION` and push to `main`. The CI pipeline (`.github/workflows/pipeline.yaml`)
 runs: Version check (skips the rest if `v<VERSION>` already exists) → Validate (fmt + lint) and Test (on every platform
-and architecture ghpm and goup ship for, each on its own runner) → Release, which creates a GPG-signed tag `v<VERSION>`.
-The tag is the release: a Go module needs nothing else. Requires the `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` repository
-secrets. Never create the tag by hand.
+and architecture gitbin and goup ship for, each on its own runner) → Release, which creates a GPG-signed tag
+`v<VERSION>`. The tag is the release: a Go module needs nothing else. Requires the `GPG_PRIVATE_KEY` and
+`GPG_PASSPHRASE` repository secrets. Never create the tag by hand.
 
 A tool picks the release up with `go get github.com/meop/golie@v<VERSION>`.
 
@@ -70,7 +70,7 @@ A tool picks the release up with `go get github.com/meop/golie@v<VERSION>`.
   put it there is what upgrades it
 - `vers/` — `SplitJunk` / `Normalize` for tags with leading junk, and `Constraint` / `ParseConstraint` for a pin and its
   level, which `manifest` keys and `layout` download dirs are built on. Matching and ordering are each tool's own:
-  ghpm's semver rules, goup's go.dev names
+  gitbin's semver rules, goup's go.dev names
 - `manifest/` — the record of what a tool installed, and the one file both tools keep: `source` (package name → source,
   where its releases come from as a host and a path with no scheme), `extract` (key → pin level, version, assets, and
   the shim → binary and font maps) and `host` (host → what the tool recorded about it, today only `provider`, an opaque
@@ -112,7 +112,7 @@ A blank line means the run has moved to the next step of its flow. Nothing else 
 - A step never ends itself with a blank line; the step after it asks for one.
 - `-y` answers a prompt without showing it; the prompt's blank line still comes, where the prompt would have been.
 
-The rule is the same, word for word, in golie, ghpm, goup, shire, wut and wut-config.
+The rule is the same, word for word, in golie, gitbin, goup, shire, wut and wut-config.
 
 Here: `ui` is where every tool built on golie gets its blank lines. `Break` asks for one, deferred, so a run never
 starts or ends on one and two never stack. `Prompt`, `Menu`, `Confirm` and `Table` ask for their own before them and
@@ -145,7 +145,7 @@ over ssh:
   shipped a `version` package beside the `VERSION` file and could not be fetched at all, which is why the package is
   `vers`
 - A package takes the paths and names it needs as arguments. Nothing here knows a tool's name or where its state lives,
-  nor what a package is: goup's only one is `go`, and it passes that where ghpm passes a name
+  nor what a package is: goup's only one is `go`, and it passes that where gitbin passes a name
 - The backend is here and the conversation is not. What a tool prints, asks and names its commands stays in the tool;
   `manifest`, `layout`, `journal` and `tidy` never print or prompt
 

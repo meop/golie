@@ -45,6 +45,7 @@ var (
 	in            = bufio.NewReader(os.Stdin)
 	started       bool // anything emitted yet
 	pending       bool // a separator was requested
+	answered      bool // a prompt was read since the last StepEnd
 	colorResolver func(role string) func(string) string
 	// mu guards the separator state and writes so non-prompt output emitted from
 	// parallel workers (e.g. download progress) cannot interleave or race the
@@ -58,6 +59,7 @@ func SetOutput(w io.Writer) {
 	out = w
 	started = false
 	pending = false
+	answered = false
 }
 
 // SetErrOutput redirects Verbose's output (tests).
@@ -183,6 +185,22 @@ func Reset() {
 	pending = false
 }
 
+// StepEnd closes the step a prompt opened. The lines an answer lets through
+// follow it with no blank (see Prompt), so a loop that prompts per item calls
+// StepEnd as it moves to the next one: when anything was read since the last
+// call, the next item's output starts after a blank instead of running on
+// under the previous answer's. Without a read in between it does nothing, so
+// items that never prompt stay one block.
+func StepEnd() {
+	mu.Lock()
+	a := answered
+	answered = false
+	mu.Unlock()
+	if a {
+		Break()
+	}
+}
+
 // Break requests a blank line before the next output. It is deferred and
 // idempotent: it does nothing until real output follows, and repeated calls
 // collapse to a single blank.
@@ -271,6 +289,7 @@ func ReadLine(prompt string) string {
 	flush()
 	ws(prompt)
 	started = true
+	answered = true
 	mu.Unlock()
 	s, _ := in.ReadString('\n')
 	return strings.TrimSpace(s)
@@ -287,6 +306,7 @@ func ReadSecret(prompt string) (string, error) {
 	flush()
 	ws(prompt)
 	started = true
+	answered = true
 	mu.Unlock()
 
 	if interactiveOverride {
@@ -368,6 +388,11 @@ func Confirm(msg string) bool {
 		return false
 	}
 	s := strings.ToLower(ReadLine(msg + " [[y]/n]: "))
+	// The work a yes lets through is this step, not the next one, so the
+	// answer does not end it for StepEnd.
+	mu.Lock()
+	answered = false
+	mu.Unlock()
 	return s == "" || s == "y" || s == "yes"
 }
 

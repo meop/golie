@@ -617,3 +617,37 @@ func TestFailures_NoBlankOfItsOwnAfter(t *testing.T) {
 		t.Errorf("got %q, want no blank after the table, and the next step's own before it", got)
 	}
 }
+
+// TestStepEnd: the next item's output starts after a blank once a prompt was
+// answered, runs tight when nothing was read, and a StepEnd never stacks.
+func TestStepEnd(t *testing.T) {
+	buf := capture(t, "\n")
+	Out("a: found")
+	StepEnd()
+	Out("b: found")
+	_, _ = Prompt(func() (string, error) { return ReadLine("b? "), nil })
+	Out("b: done")
+	StepEnd()
+	StepEnd()
+	Out("c: found")
+	StepEnd()
+	Out("d: found")
+	want := "a: found\nb: found\n\nb? b: done\n\nc: found\nd: found\n"
+	if got := buf.String(); got != want {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+// TestStepEnd_NotAfterConfirm: the work a confirm lets through runs right
+// under its answer, as Confirm promises, even across a StepEnd.
+func TestStepEnd_NotAfterConfirm(t *testing.T) {
+	buf := capture(t, "\n")
+	Out("a")
+	_ = Confirm("go")
+	StepEnd()
+	Out("b")
+	want := "a\n\ngo [[y]/n]: b\n"
+	if got := buf.String(); got != want {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}

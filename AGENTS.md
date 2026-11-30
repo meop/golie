@@ -122,9 +122,9 @@ The rule is the same, word for word, in golie, gitbin, goup, shire, wut and wut-
 Here: `ui` is where every tool built on golie gets its blank lines. `Break` asks for one, deferred, so a run never
 starts or ends on one and two never stack. `Prompt`, `Menu`, `Confirm` and `Table` ask for their own before them and
 none after, so a menu shown again inside one prompt (a "show more") gets its blank too. With `SetAssumeYes`, `Confirm`
-asks for the confirm's blank itself. `StepEnd`, called as a per-item loop moves on, asks for one only when a prompt
-(not a confirm) was answered since the last call, so the next item does not run on under the answer's output. Nothing in golie prints a blank outside `ui`, and `ui` never decides what a tool
-says.
+asks for the confirm's blank itself. `StepEnd`, called as a per-item loop moves on, asks for one only when a prompt (not
+a confirm) was answered since the last call, so the next item does not run on under the answer's output. Nothing in
+golie prints a blank outside `ui`, and `ui` never decides what a tool says.
 
 ## Testing on a real host
 

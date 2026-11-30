@@ -16,7 +16,14 @@ func capture(t *testing.T, input string) *bytes.Buffer {
 	SetOutput(buf)
 	SetInput(strings.NewReader(input))
 	SetColorResolver(nil)
-	t.Cleanup(func() { SetColorResolver(nil) })
+	reset := func() {
+		SetColorResolver(nil)
+		SetNames(NamesOff)
+		SetAssumeYes(false)
+		SetPreview(false)
+	}
+	reset()
+	t.Cleanup(reset)
 	return buf
 }
 
@@ -349,5 +356,264 @@ func TestVerbose_OnlyUnderVerboseAndOnlyToErrOutput(t *testing.T) {
 	}
 	if buf.Len() != 0 {
 		t.Errorf("output = %q, want nothing on stdout", buf.String())
+	}
+}
+
+func TestNames_LongOnePerLineShortOnOneLine(t *testing.T) {
+	for _, c := range []struct {
+		mode NamesMode
+		want string
+	}{{NamesLong, "fzf\njq@1.7\n"}, {NamesShort, "fzf jq@1.7\n"}} {
+		buf := capture(t, "")
+		SetNames(c.mode)
+		Names([]string{"fzf", "jq@1.7"})
+		if got := buf.String(); got != c.want {
+			t.Errorf("mode %d: got %q, want %q", c.mode, got, c.want)
+		}
+	}
+}
+
+// TestNames_NothingIsNothing: an empty result is empty output, with no blank
+// line standing for it.
+func TestNames_NothingIsNothing(t *testing.T) {
+	for _, mode := range []NamesMode{NamesLong, NamesShort, NamesOff} {
+		buf := capture(t, "")
+		SetNames(mode)
+		Names(nil)
+		if buf.Len() != 0 {
+			t.Errorf("mode %d: got %q, want nothing", mode, buf.String())
+		}
+	}
+}
+
+func TestNames_OffWritesNothing(t *testing.T) {
+	buf := capture(t, "")
+	Names([]string{"fzf"})
+	if buf.Len() != 0 || NamesOnly() {
+		t.Errorf("got %q (NamesOnly %v), want nothing while names are off", buf.String(), NamesOnly())
+	}
+}
+
+func TestNamesFlags(t *testing.T) {
+	for _, c := range []struct {
+		long, short bool
+		want        NamesMode
+	}{{false, false, NamesOff}, {true, false, NamesLong}, {false, true, NamesShort}, {true, true, NamesLong}} {
+		if got := NamesFlags(c.long, c.short); got != c.want {
+			t.Errorf("NamesFlags(%v, %v) = %d, want %d", c.long, c.short, got, c.want)
+		}
+	}
+}
+
+// TestNamesOnly_SilencesOutWarnPassNotFail: a script reading names reads nothing
+// else, but a failure still says so.
+func TestNamesOnly_SilencesOutWarnPassNotFail(t *testing.T) {
+	buf := capture(t, "")
+	SetNames(NamesLong)
+	if !NamesOnly() {
+		t.Fatal("NamesOnly() = false after SetNames(NamesLong)")
+	}
+	Out("plain")
+	Warn("warned")
+	Pass("passed")
+	if buf.Len() != 0 {
+		t.Fatalf("got %q, want nothing from Out, Warn and Pass", buf.String())
+	}
+	Fail("failed")
+	Names([]string{"fzf"})
+	if got := buf.String(); got != "✗ failed\nfzf\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestNamesOnly_MenuAndConfirmStillAsk(t *testing.T) {
+	buf := capture(t, "y\n")
+	SetNames(NamesShort)
+	Menu("", "pick", []string{"a"})
+	Confirm("ok")
+	if got := buf.String(); got != "pick\n  1) a\n\nok [[y]/n]: " {
+		t.Errorf("got %q", got)
+	}
+}
+
+// TestConfirm_AssumeYes: --yes answers without showing the line, and the work
+// after it starts a new step after a blank.
+func TestConfirm_AssumeYes(t *testing.T) {
+	buf := capture(t, "")
+	SetAssumeYes(true)
+	Out("a")
+	if !Confirm("proceed") {
+		t.Fatal("Confirm under SetAssumeYes = false")
+	}
+	Out("running")
+	Out("done")
+	if got := buf.String(); got != "a\n\nrunning\ndone\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestConfirm_AssumeYesAsFirstStepStartsNoBlank(t *testing.T) {
+	buf := capture(t, "")
+	SetAssumeYes(true)
+	Confirm("proceed")
+	Out("running")
+	if got := buf.String(); got != "running\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestConfirm_AssumeYesWithNobodyToAnswer(t *testing.T) {
+	capture(t, "")
+	SetAssumeYes(true)
+	SetNonInteractive(true)
+	t.Cleanup(func() { SetNonInteractive(false) })
+	if !Confirm("proceed") {
+		t.Error("--yes is how a script says yes: Confirm = false with nobody to answer")
+	}
+}
+
+func TestPreviewStop(t *testing.T) {
+	buf := capture(t, "")
+	Out("a")
+	if PreviewStop() || buf.String() != "a\n" {
+		t.Fatalf("PreviewStop outside a preview = true or printed: %q", buf.String())
+	}
+	SetPreview(true)
+	if !PreviewStop() {
+		t.Fatal("PreviewStop in a preview = false")
+	}
+	if got := buf.String(); got != "a\n\n"+PreviewMsg+"\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
+// TestGate_PreviewPrintsTheTableAndTheMessage locks in the fix for a dry run
+// that rendered the preview table and then went silent, which looked like a
+// hang. Gate is the one choke point every mutating command goes through.
+func TestGate_PreviewPrintsTheTableAndTheMessage(t *testing.T) {
+	buf := capture(t, "y\n")
+	SetPreview(true)
+	if Gate([]string{"name"}, [][]string{{"fzf"}}, nil, "install 1 package(s)") {
+		t.Fatal("a preview must never opt in")
+	}
+	want := "name\n----\nfzf\n\n" + PreviewMsg + "\n"
+	if got := buf.String(); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestGate_ConfirmedAndDeclined(t *testing.T) {
+	buf := capture(t, "y\n")
+	if !Gate([]string{"name"}, [][]string{{"fzf"}}, nil, "install 1 package(s)") {
+		t.Fatal("Gate declined on y")
+	}
+	if got, want := buf.String(), "name\n----\nfzf\n\ninstall 1 package(s) [[y]/n]: "; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	capture(t, "n\n")
+	if Gate([]string{"name"}, [][]string{{"fzf"}}, nil, "install 1 package(s)") {
+		t.Error("Gate opted in on n")
+	}
+}
+
+func TestGate_AssumeYesStartsTheWorkAfterABlank(t *testing.T) {
+	buf := capture(t, "")
+	SetAssumeYes(true)
+	if !Gate([]string{"name"}, [][]string{{"fzf"}}, nil, "proceed?") {
+		t.Fatal("Gate declined under SetAssumeYes")
+	}
+	Out("fzf: asset fetching [fzf.tar.gz]...")
+	Out("fzf: bin found [fzf]")
+	want := "name\n----\nfzf\n\nfzf: asset fetching [fzf.tar.gz]...\nfzf: bin found [fzf]\n"
+	if got := buf.String(); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestFailures_NoOrderIsByName(t *testing.T) {
+	buf := capture(t, "")
+	Failures("package", []Failure{{"rg", "boom"}, {"fzf", "bad hash"}}, nil, nil)
+	want := "✗ 2 package(s) failed\n\nname reason\n---- ------\nfzf  bad hash\nrg   boom\n"
+	if got := buf.String(); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestFailures_KeepTheOrderGiven(t *testing.T) {
+	buf := capture(t, "")
+	Failures("asset", []Failure{{"fzf", "a"}, {"bat", "b"}, {"rg", "c"}}, []string{"rg", "fzf", "bat"}, nil)
+	want := "✗ 3 asset(s) failed\n\nname reason\n---- ------\nrg   c\nfzf  a\nbat  b\n"
+	if got := buf.String(); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestFailures_NamesNotInOrderComeAfterThemAsGiven(t *testing.T) {
+	buf := capture(t, "")
+	Failures("package", []Failure{{"zz", "1"}, {"fzf", "2"}, {"aa", "3"}}, []string{"fzf"}, nil)
+	if got := buf.String(); !strings.HasSuffix(got, "fzf  2\nzz   1\naa   3\n") {
+		t.Errorf("got %q", got)
+	}
+}
+
+// TestFailures_BaseRanksAPinByItsPackage: "jq@1.7" typed as "jq" is where "jq"
+// was typed, and ui does not know what makes the two the same.
+func TestFailures_BaseRanksAPinByItsPackage(t *testing.T) {
+	trim := func(s string) string { n, _, _ := strings.Cut(s, "@"); return n }
+	items := []Failure{{"rg@15", "1"}, {"jq@1.7", "2"}, {"fzf", "3"}}
+	order := []string{"fzf", "jq", "rg@15"}
+
+	buf := capture(t, "")
+	Failures("package", items, order, trim)
+	if got := buf.String(); !strings.HasSuffix(got, "fzf    3\njq@1.7 2\nrg@15  1\n") {
+		t.Errorf("with base: got %q", got)
+	}
+
+	buf = capture(t, "")
+	Failures("package", items, order, nil)
+	if got := buf.String(); !strings.HasSuffix(got, "fzf    3\nrg@15  1\njq@1.7 2\n") {
+		t.Errorf("without base: got %q", got)
+	}
+}
+
+func TestFailures_ExactNameWinsOverBase(t *testing.T) {
+	trim := func(s string) string { n, _, _ := strings.Cut(s, "@"); return n }
+	buf := capture(t, "")
+	Failures("package", []Failure{{"jq", "1"}, {"jq@1.7", "2"}}, []string{"jq@1.7", "jq"}, trim)
+	if got := buf.String(); !strings.HasSuffix(got, "jq@1.7 2\njq     1\n") {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestFailures_NothingFailedPrintsNothing(t *testing.T) {
+	buf := capture(t, "")
+	Failures("package", nil, []string{"fzf"}, nil)
+	if buf.Len() != 0 {
+		t.Errorf("got %q, want nothing", buf.String())
+	}
+}
+
+func TestFailures_BlankBeforeItOnlyWhenSomethingPrinted(t *testing.T) {
+	buf := capture(t, "")
+	Out("work")
+	Failures("package", []Failure{{"fzf", "x"}}, nil, nil)
+	if got := buf.String(); !strings.HasPrefix(got, "work\n\n✗ 1 package(s) failed\n") {
+		t.Errorf("got %q", got)
+	}
+}
+
+// TestFailures_NoBlankOfItsOwnAfter: the step after it asks for its own blank,
+// and a run that ends on the table ends without one.
+func TestFailures_NoBlankOfItsOwnAfter(t *testing.T) {
+	buf := capture(t, "")
+	Failures("package", []Failure{{"deno", "file locked"}}, nil, nil)
+	if got := buf.String(); strings.HasSuffix(got, "\n\n") {
+		t.Errorf("got %q, unexpected trailing blank line", got)
+	}
+	Out("same step")
+	Break()
+	Out("next step")
+	if got := buf.String(); !strings.HasSuffix(got, "file locked\nsame step\n\nnext step\n") {
+		t.Errorf("got %q, want no blank after the table, and the next step's own before it", got)
 	}
 }

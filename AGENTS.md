@@ -97,7 +97,12 @@ A tool picks the release up with `go get github.com/meop/golie@v<VERSION>`.
   by the path it started from rather than the one it has now. A long-running server outlives the upgrade that replaced
   it, and its old binary has to stay: macOS's firewall drops connections to a program it can no longer read, and Windows
   will not delete a running program's file
-- `ui/` — deferred separators; see the comments in `ui.go`, and **Line spacing** below
+- `ui/` — the single sink for console output and prompts, and what every tool presents the same way. Deferred separators
+  (see the comments in `ui.go`, and **Line spacing** below). The run-wide state a tool's flags set once, each with a
+  `Set…`: assume-yes (`Confirm` answers itself), preview (`Gate` shows its table and stops, `PreviewStop` is the stop
+  for a step without a table) and names-only (`Out`, `Warn` and `Pass` go silent, `Names` is all that prints, `Fail`
+  still does). `Failures` is the closing table of what failed and why, in the order the user typed the names or else by
+  name. The dry-run line is worded here once. What a tool says and asks, and what its flags are called, stay in the tool
 - `lock/`, `home/` — small, and what their package comments say
 
 ## Line spacing
@@ -116,8 +121,9 @@ The rule is the same, word for word, in golie, gitbin, goup, shire, wut and wut-
 
 Here: `ui` is where every tool built on golie gets its blank lines. `Break` asks for one, deferred, so a run never
 starts or ends on one and two never stack. `Prompt`, `Menu`, `Confirm` and `Table` ask for their own before them and
-none after, so a menu shown again inside one prompt (a "show more") gets its blank too. A tool's `--yes` asks for the
-confirm's blank itself. Nothing in golie prints a blank outside `ui`.
+none after, so a menu shown again inside one prompt (a "show more") gets its blank too. With `SetAssumeYes`, `Confirm`
+asks for the confirm's blank itself. Nothing in golie prints a blank outside `ui`, and `ui` never decides what a tool
+says.
 
 ## Testing on a real host
 

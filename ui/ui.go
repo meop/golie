@@ -6,6 +6,15 @@
 // with nothing after it produces no trailing blank. Both output and prompt
 // reads flow through here so the deferred separator is honored across the
 // output/input seam (e.g. a menu's read prompt).
+//
+// A tool sets the run-wide state from its flags once, before any output:
+// SetVerbose (-v), SetNonInteractive (--non-interactive), SetAssumeYes (--yes,
+// which Confirm then answers itself), SetPreview (--dry-run, which Gate and
+// PreviewStop stop at) and SetNames (--long-names, --short-names, after which
+// Out, Warn and Pass are silent so a script reads nothing but the names Names
+// writes; Fail, Table and the prompts are not). Gate is the preview table and
+// the question under it, and Failures is the table a mutating command closes
+// with.
 package ui
 
 import (
@@ -14,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,6 +39,9 @@ var (
 	out           io.Writer = os.Stdout
 	errOut        io.Writer = os.Stderr
 	verbose       bool
+	assumeYes     bool
+	preview       bool
+	names         NamesMode
 	in            = bufio.NewReader(os.Stdin)
 	started       bool // anything emitted yet
 	pending       bool // a separator was requested
@@ -52,6 +65,65 @@ func SetErrOutput(w io.Writer) { errOut = w }
 
 // SetVerbose turns Verbose's lines on (-v).
 func SetVerbose(v bool) { verbose = v }
+
+// SetAssumeYes makes Confirm answer yes itself (--yes).
+func SetAssumeYes(v bool) { assumeYes = v }
+
+// SetPreview marks the run a preview (--dry-run): Gate and PreviewStop stop
+// at the point a change would start.
+func SetPreview(v bool) { preview = v }
+
+// NamesMode is how a command asked for names alone.
+type NamesMode int
+
+const (
+	// NamesOff is a run that prints its usual output.
+	NamesOff NamesMode = iota
+	// NamesLong is one name per line (--long-names).
+	NamesLong
+	// NamesShort is every name on one line, space-separated (--short-names).
+	NamesShort
+)
+
+// NamesFlags is the mode two flags ask for, long when both are set.
+func NamesFlags(long, short bool) NamesMode {
+	switch {
+	case long:
+		return NamesLong
+	case short:
+		return NamesShort
+	}
+	return NamesOff
+}
+
+// SetNames sets whether the run is for names alone. That output is for a
+// script to read, so nothing but names may be in it: Out, Warn and Pass go
+// silent, not even the line saying there are none, which a script would
+// otherwise have to recognise by its wording. Fail still prints, and so do
+// a table and a prompt, which no names-only command shows.
+func SetNames(mode NamesMode) { names = mode }
+
+// NamesOnly reports whether the run was asked for names alone.
+func NamesOnly() bool { return names != NamesOff }
+
+// Names writes the names in the format SetNames asked for, and nothing at all
+// when there are none: an empty result is empty output. It writes nothing
+// when the run was not asked for names.
+func Names(list []string) {
+	if len(list) == 0 {
+		return
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	switch names {
+	case NamesLong:
+		for _, n := range list {
+			wln(n)
+		}
+	case NamesShort:
+		wln(strings.Join(list, " "))
+	}
+}
 
 // Verbose writes a line to stderr under -v: what a tool does on its own, such
 // as checking and syncing what it vendors, which is otherwise silent.
@@ -144,8 +216,14 @@ func line(s string) {
 	started = true
 }
 
-// Out prints a plain, undecorated line, honoring any pending Break.
-func Out(format string, args ...any) { line(fmt.Sprintf(format, args...)) }
+// Out prints a plain, undecorated line, honoring any pending Break, unless the
+// run is for names alone.
+func Out(format string, args ...any) {
+	if NamesOnly() {
+		return
+	}
+	line(fmt.Sprintf(format, args...))
+}
 
 func decorated(role, prefix, format string, args ...any) {
 	msg := prefix + fmt.Sprintf(format, args...)
@@ -168,10 +246,23 @@ func Color(role, s string) string {
 	return s
 }
 
-// Warn, Fail, and Pass print a role-prefixed, optionally colored line.
-func Warn(format string, args ...any) { decorated("warn", "‼ ", format, args...) }
+// Warn, Fail, and Pass print a role-prefixed, optionally colored line. Warn
+// and Pass are silent in a run for names alone; Fail is never.
+func Warn(format string, args ...any) {
+	if NamesOnly() {
+		return
+	}
+	decorated("warn", "‼ ", format, args...)
+}
+
 func Fail(format string, args ...any) { decorated("fail", "✗ ", format, args...) }
-func Pass(format string, args ...any) { decorated("pass", "✓ ", format, args...) }
+
+func Pass(format string, args ...any) {
+	if NamesOnly() {
+		return
+	}
+	decorated("pass", "✓ ", format, args...)
+}
 
 // ReadLine flushes any pending Break, prints prompt (no trailing newline), and
 // returns the user's trimmed input line.
@@ -249,9 +340,9 @@ func Menu(label, header string, items []string) {
 	if label != "" {
 		header = label + ": " + header
 	}
-	Out("%s", header)
+	line(header)
 	for i, item := range items {
-		Out("  %d) %s", i+1, item)
+		line(fmt.Sprintf("  %d) %s", i+1, item))
 	}
 }
 
@@ -261,13 +352,19 @@ func Menu(label, header string, items []string) {
 // creation) is the work the user just opted into, the same step as the answer,
 // so it starts on the line right below it, as after any Prompt.
 //
+// With SetAssumeYes it answers yes without showing the line: the work starts a
+// new step after a blank, the confirm line's, or with no confirm line, its own.
+//
 // With nobody to answer (see Interactive) it says so and returns false: a read
 // there hits EOF, and an empty answer is yes, so it would otherwise confirm on a
 // script's behalf. --yes is how a script says yes, and never reaches here.
 func Confirm(msg string) bool {
 	Break()
+	if assumeYes {
+		return true
+	}
 	if !Interactive() {
-		Warn("%s: no terminal to answer from, so no; --yes answers yes", msg)
+		decorated("warn", "‼ ", "%s: no terminal to answer from, so no; --yes answers yes", msg)
 		return false
 	}
 	s := strings.ToLower(ReadLine(msg + " [[y]/n]: "))
@@ -347,4 +444,86 @@ func Table(headers []string, rows [][]string, colColors []func(string) string) {
 		prColored(row)
 	}
 	started = true
+}
+
+// PreviewMsg is the line a preview ends on at every point it stops: a bare
+// preview table followed by silence is indistinguishable from a hang.
+const PreviewMsg = "dry run, no changes made"
+
+// PreviewStop is the place a preview stops. In a preview (SetPreview) it says
+// PreviewMsg, a step of its own, and returns true; otherwise it does nothing
+// and returns false.
+func PreviewStop() bool {
+	if !preview {
+		return false
+	}
+	Break()
+	Out("%s", PreviewMsg)
+	return true
+}
+
+// Gate renders the "here's what I'm going to do" table and then, unless this is
+// a preview, asks confirmMsg. It returns true only when the user opts in: a
+// preview and a declined prompt both return false, which tells the caller to
+// stop. It is the one gate every mutating command shows before doing work.
+func Gate(headers []string, rows [][]string, colColors []func(string) string, confirmMsg string) bool {
+	Table(headers, rows, colColors)
+	if PreviewStop() {
+		return false
+	}
+	return Confirm(confirmMsg)
+}
+
+// Failure is one item that did not make it into a mutating command's success
+// count, paired with why, so the reason is still on screen when the run ends
+// rather than wherever its inline line scrolled to.
+type Failure struct {
+	Name   string
+	Reason string
+}
+
+// Failures closes a mutating command with what failed and why: a "✗ N <noun>(s)
+// failed" line and a name/reason table under it, instead of a Fail line at
+// each failure, so the reason is not printed twice. noun is singular
+// ("package", "component"). It is a step of its own, so it asks for its blank
+// before it, none when nothing has printed yet, and none after.
+//
+// order is the names as the user typed them, which the rows keep. A failure
+// ranks at the first entry of order equal to its name, and, when base is not
+// nil, at the first whose base is its name's base ("rg@15" typed as "rg"), and
+// after every entry when neither; ties keep the order given. base is how a tool
+// says what a name is the same package as, so what a pin looks like is the
+// tool's. With no order (a run over everything installed) the rows are by name.
+func Failures(noun string, items []Failure, order []string, base func(string) string) {
+	if len(items) == 0 {
+		return
+	}
+	sorted := slices.Clone(items)
+	if len(order) == 0 {
+		slices.SortFunc(sorted, func(a, b Failure) int { return strings.Compare(a.Name, b.Name) })
+	} else {
+		slices.SortStableFunc(sorted, func(a, b Failure) int { return rank(order, base, a.Name) - rank(order, base, b.Name) })
+	}
+	Break()
+	Fail("%d %s(s) failed", len(sorted), noun)
+	rows := make([][]string, len(sorted))
+	for i, it := range sorted {
+		rows[i] = []string{it.Name, it.Reason}
+	}
+	Table([]string{"name", "reason"}, rows, nil)
+}
+
+func rank(order []string, base func(string) string, name string) int {
+	if i := slices.Index(order, name); i >= 0 {
+		return i
+	}
+	if base != nil {
+		b := base(name)
+		for i, o := range order {
+			if base(o) == b {
+				return i
+			}
+		}
+	}
+	return len(order)
 }

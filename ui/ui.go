@@ -201,6 +201,21 @@ func StepEnd() {
 	}
 }
 
+// Bytes is a size as a person reads it: "812 B", "2.2 MB". Units step by 1024
+// and are named KB, MB and so on, as file managers name them.
+func Bytes(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := int64(unit), 0
+	for m := n / unit; m >= unit; m /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
+}
+
 // Break requests a blank line before the next output. It is deferred and
 // idempotent: it does nothing until real output follows, and repeated calls
 // collapse to a single blank.

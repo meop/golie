@@ -62,14 +62,5 @@ func Size(path string) string {
 		}
 		return nil
 	})
-	const unit = 1024
-	if total < unit {
-		return fmt.Sprintf("%d B", total)
-	}
-	div, exp := int64(unit), 0
-	for n := total / unit; n >= unit; n /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f %cB", float64(total)/float64(div), "KMGTPE"[exp])
+	return ui.Bytes(total)
 }

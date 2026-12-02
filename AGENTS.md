@@ -34,8 +34,8 @@ makes.
 ## Publishing
 
 To cut a release: bump the version in `VERSION` and push to `main`. The CI pipeline (`.github/workflows/pipeline.yaml`)
-runs: Version check (skips the rest if `v<VERSION>` already exists) → Validate (fmt + lint) and Test (on every platform
-and architecture gitbin and goup ship for, each on its own runner) → Release, which creates a GPG-signed tag
+runs: Version check (skips the rest if `v<VERSION>` already exists) → Validate (fmt) and Test (lint and tests, on every
+platform and architecture gitbin and goup ship for, each on its own runner) → Release, which creates a GPG-signed tag
 `v<VERSION>`. The tag is the release: a Go module needs nothing else. Requires the `GPG_PRIVATE_KEY` and
 `GPG_PASSPHRASE` repository secrets. Never create the tag by hand.
 

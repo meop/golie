@@ -31,6 +31,11 @@ discrepancy between this file and the code, fix the file immediately.
 Update `README.md` when what a tool built on golie can rely on changes: a package added or removed, or a guarantee one
 makes.
 
+CI uses `ubuntu-latest`, `macos-latest` and `windows-latest` for the native x64/Apple Silicon jobs. Linux ARM64 uses
+`ubuntu-26.04-arm`, and Windows ARM64 uses `windows-11-arm`, because these architectures have no standard floating
+latest label. These jobs test the shared library; the consuming applications set their release linkage and runtime
+baselines.
+
 ## Publishing
 
 To cut a release: bump the version in `VERSION` and push to `main`. The CI pipeline (`.github/workflows/pipeline.yaml`)

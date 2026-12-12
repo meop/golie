@@ -5,8 +5,6 @@ lives and tested here, not in either tool.
 
 ## After every code change
 
-Run all five — do not skip any:
-
 ```sh
 go build ./...
 go test ./...
@@ -14,22 +12,6 @@ gofmt -w .
 dprint fmt
 golangci-lint run ./...
 ```
-
-`dprint fmt` formats the markdown, with the settings in `dprint.json`; CI runs `dprint check`.
-
-## Comments
-
-No comment explains why code does what it does where a unit test can show it: the test is the explanation, and it fails
-when the reasoning stops holding. A comment is only for what no test can show.
-
-## Keeping this file current
-
-Update this file whenever a package is added, removed or renamed, or a convention changes — do not wait to be asked.
-Keep descriptions conceptual: what a package is for and what it guarantees, not function signatures. If you notice a
-discrepancy between this file and the code, fix the file immediately.
-
-Update `README.md` when what a tool built on golie can rely on changes: a package added or removed, or a guarantee one
-makes.
 
 CI uses `ubuntu-latest`, `macos-latest` and `windows-latest` for the native x64/Apple Silicon jobs. Linux ARM64 uses
 `ubuntu-26.04-arm`, and Windows ARM64 uses `windows-11-arm`, because these architectures have no standard floating
@@ -41,8 +23,7 @@ baselines.
 To cut a release: bump the version in `VERSION` and push to `main`. The CI pipeline (`.github/workflows/pipeline.yaml`)
 runs: Version check (skips the rest if `v<VERSION>` already exists) → Validate (fmt) and Test (lint and tests, on every
 platform and architecture gitbin and goup ship for, each on its own runner) → Release, which creates a GPG-signed tag
-`v<VERSION>`. The tag is the release: a Go module needs nothing else. Requires the `GPG_PRIVATE_KEY` and
-`GPG_PASSPHRASE` repository secrets. Never create the tag by hand.
+`v<VERSION>`. The tag is the release: a Go module needs nothing else.
 
 A tool picks the release up with `go get github.com/meop/golie@v<VERSION>`.
 
@@ -112,36 +93,17 @@ A tool picks the release up with `go get github.com/meop/golie@v<VERSION>`.
 
 ## Line spacing
 
-A blank line means the run has moved to the next step of its flow. Nothing else gets one.
-
-- Exactly one blank line before every prompt: never none, never two.
-- A prompt, the answer typed to it, and the output that answer lets through are one step: the output starts on the line
-  right below the answer.
-- Lines of one kind in a row (downloads, bins found, refresh lines, a script's output) run tight: no blank between them,
-  none after them.
-- A step never ends itself with a blank line; the step after it asks for one.
-- `-y` answers a prompt without showing it; the prompt's blank line still comes, where the prompt would have been.
-
-The rule is the same, word for word, in golie, gitbin, goup, shire, wut and wut-config.
-
-Here: `ui` is where every tool built on golie gets its blank lines. `Break` asks for one, deferred, so a run never
-starts or ends on one and two never stack. `Prompt`, `Menu`, `Confirm` and `Table` ask for their own before them and
-none after, so a menu shown again inside one prompt (a "show more") gets its blank too. With `SetAssumeYes`, `Confirm`
-asks for the confirm's blank itself. `StepEnd`, called as a per-item loop moves on, asks for one only when a prompt (not
-a confirm) was answered since the last call, so the next item does not run on under the answer's output. Nothing in
-golie prints a blank outside `ui`, and `ui` never decides what a tool says.
+`ui` is where every tool built on golie gets its blank lines. `Break` asks for one, deferred, so a run never starts or
+ends on one and two never stack. `Prompt`, `Menu`, `Confirm` and `Table` ask for their own before them and none after,
+so a menu shown again inside one prompt (a "show more") gets its blank too. With `SetAssumeYes`, `Confirm` asks for the
+confirm's blank itself. `StepEnd`, called as a per-item loop moves on, asks for one only when a prompt (not a confirm)
+was answered since the last call, so the next item does not run on under the answer's output. Nothing in golie prints a
+blank outside `ui`, and `ui` never decides what a tool says.
 
 ## Testing on a real host
 
-CI runs the tests on Linux and Windows on x86_64 and arm64, and macOS on arm64. To run them on a machine of your own
-over ssh:
-
-- Windows: build the test binary anywhere (`GOOS=windows go test -c -o <pkg>.test.exe ./<pkg>/`), copy it over and run
-  it there. In PowerShell, quote a test flag whole (`'-test.v=true'`): PowerShell splits a bare `-test.v` at its dot.
-- macOS and Windows fold the case of file names: a test that makes two names differing only by case (or a link from one
-  to the other) cannot run there, so test the behavior the folding causes instead.
-- In a Windows ssh login, OpenSSH's own tools (`ssh`, `ssh-keygen`) can lose their output: run what uses them from the
-  desktop session.
+CI runs the tests on Linux and Windows on x86_64 and arm64, and macOS on arm64; the dev skill covers running them on
+another os.
 
 ## Conventions
 

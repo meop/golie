@@ -19,10 +19,6 @@ func capture(t *testing.T) *bytes.Buffer {
 	return &buf
 }
 
-// TestVendoredSaysTheVersionAWholeReleaseHasOrWhatInstallsOne: a vendored
-// tool reads as present, with its version in brackets as refresh says it,
-// only when the dir holds every file of a release; else the line names the
-// command that installs it.
 func TestVendoredSaysTheVersionAWholeReleaseHasOrWhatInstallsOne(t *testing.T) {
 	dir := t.TempDir()
 	r := vendored.Release{Files: []string{"tool"}}

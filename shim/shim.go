@@ -1,7 +1,6 @@
 // Package shim stamps and removes wedge shims: small executables on PATH
-// that run a real binary where it is unpacked. Running it at its real path is
-// the point — a tool that finds its own files from where it sits, as go finds
-// its GOROOT, would not from a copy or a hard link.
+// that run a real binary where it is unpacked. A tool that finds its own files
+// from where it sits would not from a copy or a hard link.
 package shim
 
 import (
@@ -43,9 +42,8 @@ func (s Stamper) Path(file string) string {
 }
 
 // IsShim reports whether path is a shim this tool stamped: a wedge shim
-// pointing into Owned. It is the guard for every write and delete: the bin
-// directory may hold binaries the tool knows nothing about, and those are not
-// its to replace or remove.
+// pointing into Owned. It guards every write and delete, as the bin directory
+// may hold binaries that are not the tool's.
 func (s Stamper) IsShim(path string) bool {
 	target, ok := StampedTarget(path)
 	if !ok {
@@ -181,8 +179,7 @@ func (s Stamper) stampedFromTemplate(path, source string) bool {
 }
 
 // Remove deletes the shim file. A file of that name that the tool did not
-// stamp is left alone: removing its own package should never take somebody
-// else's binary with it.
+// stamp is left alone.
 func (s Stamper) Remove(file string) error {
 	target := s.Path(file)
 	if _, err := os.Stat(target); os.IsNotExist(err) {

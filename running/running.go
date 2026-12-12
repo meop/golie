@@ -1,8 +1,7 @@
-// Package running says which programs are running from a directory, so a tool
-// that removes an old version leaves the one a long-running program was started
-// from. A server whose binary is gone loses more than its future: macOS's
-// firewall drops connections to a program it can no longer read, and Windows
-// will not delete a running program's file, so a removal stops halfway.
+// Package running says which programs are running from a directory. A
+// long-running program's binary has to stay: macOS's firewall drops
+// connections to a program it can no longer read, and Windows will not delete
+// a running program's file.
 package running
 
 import (

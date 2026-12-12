@@ -11,10 +11,9 @@ import (
 	"strings"
 )
 
-// Dir returns the user's real home in production and an explicitly isolated
-// home when the environment variable testEnv names one. Test binaries refuse
-// to fall back to the real home: a missed test setup must fail before it can
-// modify what a user has installed.
+// Dir returns the user's home, or the one the environment variable testEnv
+// names. A test binary never falls back to the real home, so a missed setup
+// fails before it can modify what is installed.
 func Dir(testEnv string) (string, error) {
 	if dir := os.Getenv(testEnv); dir != "" {
 		return filepath.Clean(dir), nil
@@ -25,9 +24,8 @@ func Dir(testEnv string) (string, error) {
 	return os.UserHomeDir()
 }
 
-// UsingTest reports whether Dir is redirected by testEnv. Callers with
-// OS-specific paths, such as LOCALAPPDATA, use this to keep every derived
-// path under the same isolated root.
+// UsingTest reports whether Dir is redirected by testEnv, so OS-specific
+// paths such as LOCALAPPDATA can be kept under the same root.
 func UsingTest(testEnv string) bool {
 	return os.Getenv(testEnv) != ""
 }

@@ -3,16 +3,9 @@ package vers
 import "strings"
 
 // SplitJunk splits s into the leading junk (everything before the first
-// digit), the version (the first maximal run of digits and "." starting at
-// that digit, trimmed back to end on a digit rather than a trailing "."),
-// and the trailing junk (everything after). This is the one pattern every gh
-// release tagging style seen so far reduces to: "b1234" (leading junk "b"),
-// "v1.2.3.4" (leading junk "v"), "bun-v1.2.3.4" (leading junk "bun-v"). The
-// scan stops at the first character that's neither a digit nor "." — it
-// deliberately does not hunt for a *later* digit run elsewhere in s (e.g. an
-// architecture suffix like "x64"), since that would no longer be the same
-// version marker. ok is false when s has no digit at all, in which case the
-// other return values are empty.
+// digit), the version (the run of digits and "." from there, ending on a
+// digit) and the trailing junk. A later digit run, such as the "64" of "x64",
+// is not the version. ok is false when s has no digit.
 func SplitJunk(s string) (leadingJunk, ver, trailingJunk string, ok bool) {
 	first := strings.IndexFunc(s, isDigit)
 	if first < 0 {

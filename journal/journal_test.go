@@ -27,8 +27,6 @@ func TestRollbackReversesNewestFirst(t *testing.T) {
 	}
 }
 
-// the step that resists undoing is usually the locked file that failed the
-// op, and stopping there would strand every earlier step half applied
 func TestRollbackContinuesPastAFailingUndo(t *testing.T) {
 	undone := 0
 	j := &Journal{}

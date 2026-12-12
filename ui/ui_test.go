@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// capture redirects output to a buffer and input to the given string, resetting
-// separator state, and returns the buffer.
 func capture(t *testing.T, input string) *bytes.Buffer {
 	t.Helper()
 	buf := &bytes.Buffer{}
@@ -99,9 +97,6 @@ func TestBreak_NoTrailingBlank(t *testing.T) {
 	}
 }
 
-// TestBreak_LoopWithEmptyIteration reproduces the trap that made the old eager
-// sep() fragile: a Break at the top of every iteration, where one iteration
-// prints nothing, must not yield a double blank or a stray leading blank.
 func TestBreak_LoopWithEmptyIteration(t *testing.T) {
 	buf := capture(t, "")
 	items := []string{"a", "", "b"} // middle iteration prints nothing
@@ -116,10 +111,6 @@ func TestBreak_LoopWithEmptyIteration(t *testing.T) {
 	}
 }
 
-// TestResolveLoop_BlankAfterPrompt exercises the deferred-Break primitives
-// directly: the next package's block is a step of its own, so its Break
-// yields the blank after the answer. Within one step the output after a
-// prompt runs tight (see TestPrompt_BlankBeforeOnly).
 func TestResolveLoop_BlankAfterPrompt(t *testing.T) {
 	buf := capture(t, "1\n")
 	// package 1: header, then a menu + read
@@ -133,17 +124,14 @@ func TestResolveLoop_BlankAfterPrompt(t *testing.T) {
 	Break()
 	Out("pkg2: repo -> y")
 
-	// The "\n" after "enter number: " is the deferred Break flushing. On a real
-	// terminal the user's echoed Enter terminates the prompt line and this "\n"
-	// renders as the blank line separating it from the next package block.
+	// On a terminal the echoed Enter ends the prompt line, so this "\n" is
+	// the blank before the next package.
 	want := "pkg1: repo -> x\n\nchoose asset(s):\n  1) a\nenter number: \npkg2: repo -> y\n"
 	if got := buf.String(); got != want {
 		t.Errorf("missing blank before next package block:\n got %q\nwant %q", got, want)
 	}
 }
 
-// TestPrompt_BlankBeforeOnly: exactly one blank before a prompt, and the
-// output it lets through on the line right below the answer.
 func TestPrompt_BlankBeforeOnly(t *testing.T) {
 	buf := capture(t, "1\n")
 	Out("before")
@@ -160,33 +148,28 @@ func TestPrompt_BlankBeforeOnly(t *testing.T) {
 
 func TestPrompt_NoBlankAtEdges(t *testing.T) {
 	buf := capture(t, "\n")
-	// The leading Break is a no-op with nothing emitted yet, and nothing
-	// follows the answer, so a prompt alone produces no stray blank.
+	// With nothing emitted yet the leading Break is a no-op.
 	_, _ = Prompt(func() (string, error) { return ReadLine("p: "), nil })
 	if got := buf.String(); got != "p: " {
 		t.Errorf("got %q, want %q", got, "p: ")
 	}
 }
 
-// TestPrompt_OneBlankBeforeTheNext: a second prompt right after the first
-// gets the one blank every prompt does, and never two.
 func TestPrompt_OneBlankBeforeTheNext(t *testing.T) {
 	buf := capture(t, "\n\n")
 	Out("a")
 	_, _ = Prompt(func() (string, error) { return ReadLine("p1: "), nil })
 	_, _ = Prompt(func() (string, error) { return ReadLine("p2: "), nil })
 	Out("b")
-	// On a terminal the answer's own newline ends each prompt line, so the
-	// "\n" before p2 is its one blank, and b runs tight under p2's answer.
+	// On a terminal the answer's newline ends each prompt line, so the "\n"
+	// before p2 is its one blank.
 	want := "a\n\np1: \np2: b\n"
 	if got := buf.String(); got != want {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
 }
 
-// TestMenu_ShownAgainGetsItsOneBlank: a menu shown again inside one Prompt,
-// as "show more" does, is a new prompt, so it gets the one blank every prompt
-// does; the first menu shares Prompt's, so it is not doubled.
+// The first menu shares Prompt's blank.
 func TestMenu_ShownAgainGetsItsOneBlank(t *testing.T) {
 	buf := capture(t, "3\n1\n")
 	Out("before")
@@ -224,9 +207,6 @@ func TestConfirm_FlushesPendingBreakBeforePrompt(t *testing.T) {
 	}
 }
 
-// TestConfirm_NoTrailingBlank asserts a confirm nests its follow-on output
-// tight: a leading blank before the prompt, but none between the answer and the
-// next line (the operation the user opted into).
 func TestConfirm_NoTrailingBlank(t *testing.T) {
 	buf := capture(t, "y\n")
 	Out("a")
@@ -249,8 +229,7 @@ func TestConfirm_Answers(t *testing.T) {
 	}
 }
 
-// TestConfirm_NobodyToAnswer asserts a confirm with nobody there is no, whatever
-// the read would have returned: an EOF reads as empty, and empty is yes.
+// An EOF reads as empty, and empty is yes.
 func TestConfirm_NobodyToAnswer(t *testing.T) {
 	buf := capture(t, "")
 	SetNonInteractive(true)
@@ -304,8 +283,7 @@ func TestReadSingle_Invalid(t *testing.T) {
 }
 
 func TestReadSingle_MultipleNumbers_Skips(t *testing.T) {
-	// "2 5" is multi-select syntax in a single-select prompt: reject the whole
-	// line rather than silently salvaging the leading 2.
+	// Not salvaged to 2.
 	capture(t, "2 5\n")
 	if _, err := ReadSingle("pick one"); !errors.Is(err, ErrSkip) {
 		t.Errorf("expected ErrSkip for multi-number input, got %v", err)
@@ -373,8 +351,6 @@ func TestNames_LongOnePerLineShortOnOneLine(t *testing.T) {
 	}
 }
 
-// TestNames_NothingIsNothing: an empty result is empty output, with no blank
-// line standing for it.
 func TestNames_NothingIsNothing(t *testing.T) {
 	for _, mode := range []NamesMode{NamesLong, NamesShort, NamesOff} {
 		buf := capture(t, "")
@@ -405,8 +381,6 @@ func TestNamesFlags(t *testing.T) {
 	}
 }
 
-// TestNamesOnly_SilencesOutWarnPassNotFail: a script reading names reads nothing
-// else, but a failure still says so.
 func TestNamesOnly_SilencesOutWarnPassNotFail(t *testing.T) {
 	buf := capture(t, "")
 	SetNames(NamesLong)
@@ -436,8 +410,7 @@ func TestNamesOnly_MenuAndConfirmStillAsk(t *testing.T) {
 	}
 }
 
-// TestConfirm_AssumeYes: --yes answers without showing the line, and the work
-// after it starts a new step after a blank.
+// The work after it starts a new step after a blank.
 func TestConfirm_AssumeYes(t *testing.T) {
 	buf := capture(t, "")
 	SetAssumeYes(true)
@@ -487,9 +460,6 @@ func TestPreviewStop(t *testing.T) {
 	}
 }
 
-// TestGate_PreviewPrintsTheTableAndTheMessage locks in the fix for a dry run
-// that rendered the preview table and then went silent, which looked like a
-// hang. Gate is the one choke point every mutating command goes through.
 func TestGate_PreviewPrintsTheTableAndTheMessage(t *testing.T) {
 	buf := capture(t, "y\n")
 	SetPreview(true)
@@ -556,8 +526,7 @@ func TestFailures_NamesNotInOrderComeAfterThemAsGiven(t *testing.T) {
 	}
 }
 
-// TestFailures_BaseRanksAPinByItsPackage: "jq@1.7" typed as "jq" is where "jq"
-// was typed, and ui does not know what makes the two the same.
+// ui does not know what makes "jq@1.7" and "jq" the same.
 func TestFailures_BaseRanksAPinByItsPackage(t *testing.T) {
 	trim := func(s string) string { n, _, _ := strings.Cut(s, "@"); return n }
 	items := []Failure{{"rg@15", "1"}, {"jq@1.7", "2"}, {"fzf", "3"}}
@@ -602,8 +571,6 @@ func TestFailures_BlankBeforeItOnlyWhenSomethingPrinted(t *testing.T) {
 	}
 }
 
-// TestFailures_NoBlankOfItsOwnAfter: the step after it asks for its own blank,
-// and a run that ends on the table ends without one.
 func TestFailures_NoBlankOfItsOwnAfter(t *testing.T) {
 	buf := capture(t, "")
 	Failures("package", []Failure{{"deno", "file locked"}}, nil, nil)
@@ -618,8 +585,6 @@ func TestFailures_NoBlankOfItsOwnAfter(t *testing.T) {
 	}
 }
 
-// TestStepEnd: the next item's output starts after a blank once a prompt was
-// answered, runs tight when nothing was read, and a StepEnd never stacks.
 func TestStepEnd(t *testing.T) {
 	buf := capture(t, "\n")
 	Out("a: found")
@@ -638,8 +603,6 @@ func TestStepEnd(t *testing.T) {
 	}
 }
 
-// TestStepEnd_NotAfterConfirm: the work a confirm lets through runs right
-// under its answer, as Confirm promises, even across a StepEnd.
 func TestStepEnd_NotAfterConfirm(t *testing.T) {
 	buf := capture(t, "\n")
 	Out("a")

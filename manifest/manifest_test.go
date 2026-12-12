@@ -15,7 +15,7 @@ func TestLoadStartsEmpty(t *testing.T) {
 	}
 }
 
-// the file is the contract two tools share, so its field names are pinned here
+// its field names are a contract
 func TestSaveWritesTheContract(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state")
 	path := filepath.Join(dir, "manifest.json")
@@ -94,7 +94,6 @@ func TestHostsRoundTrip(t *testing.T) {
 	}
 }
 
-// the old key is not read: no migration lives here
 func TestLoadIgnoresTheRepoKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "manifest.json")
 	if err := os.WriteFile(path, []byte(`{"repo":{"a":"github.com/a/b"}}`), 0644); err != nil {

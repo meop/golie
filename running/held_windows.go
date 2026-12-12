@@ -2,7 +2,7 @@ package running
 
 import "golang.org/x/sys/windows"
 
-// marked for deletion and unmarked again: the marking is refused for a running program's file, and is the question
+// marking a running program's file for deletion is refused
 func held(path string) bool {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {

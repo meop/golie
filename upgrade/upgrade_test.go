@@ -20,8 +20,7 @@ import (
 	"github.com/meop/golie/internal/testsign"
 )
 
-// selfArchive builds a release archive holding one file, goup, as the release
-// pipeline packs it for this platform.
+// selfArchive is a release archive for this platform holding one file.
 func selfArchive(t *testing.T, body string) []byte {
 	t.Helper()
 	name := exeName("tool")
@@ -53,9 +52,8 @@ func selfArchive(t *testing.T, body string) []byte {
 	return buf.Bytes()
 }
 
-// serveReleases stands up the tool's release page: "latest" redirects to tag, and
-// the tag's download path serves the archive for this platform and a
-// SHA256SUMS naming sum for it.
+// serveReleases serves a release page whose "latest" redirects to tag, and
+// the archive with a SHA256SUMS naming sum for it.
 func serveReleases(t *testing.T, tag string, archive []byte, sum string) Self {
 	return serveSignedReleases(t, tag, archive, sum, nil)
 }
@@ -204,8 +202,6 @@ func TestInstallSelfReplacesTheCopyItsInstallerPlaced(t *testing.T) {
 	}
 }
 
-// a copy that runs from anywhere but Dir belongs to whatever put it there,
-// whether or not the installer's own copy is also on the machine
 func TestInstallSelfRefusesACopyItsInstallerDidNotPlace(t *testing.T) {
 	for name, alsoInstalled := range map[string]bool{"alone": false, "beside an installed copy": true} {
 		t.Run(name, func(t *testing.T) {
@@ -236,7 +232,6 @@ func TestInstallSelfRefusesACopyItsInstallerDidNotPlace(t *testing.T) {
 	}
 }
 
-// the installed binary reached through a symlink is still the installed binary
 func TestCheckFollowsASymlinkToTheInstalledCopy(t *testing.T) {
 	dir := t.TempDir()
 	self := installedSelf(t, dir)

@@ -1,11 +1,9 @@
 // Package tidy finds what a state directory holds that its manifest does not
-// account for, and what the manifest claims that the disk no longer bears
-// out, and removes either. It prints nothing and asks nothing: a tool shows
-// what a Find returned, gets its confirmation, and calls the removal.
+// account for, and what the manifest claims that is gone, and removes either.
+// It prints nothing and asks nothing.
 //
-// Removals commit the way an uninstall does. Nothing here can be rolled back,
-// so the order is the safety: a file that will not delete keeps its manifest
-// entry rather than being forgotten with the file still there.
+// Nothing here can be rolled back, so the order is the safety: a file that
+// will not delete keeps its manifest entry.
 package tidy
 
 import (
@@ -113,11 +111,8 @@ func FindBroken(m *manifest.Manifest, d Dirs) []Broken {
 }
 
 // RemoveBroken makes the manifest true again for one item, and reports
-// whether it changed m. An install with no extract dir loses its shims, its
-// cached download and its entry; one missing a shim forgets that shim, and
-// goes entirely once it has no shim and no font left. A shim that will not
-// delete is returned and nothing else is touched, so the entry still
-// describes it for the next run.
+// whether it changed m. A shim that will not delete is returned and nothing
+// else is touched, so the entry still describes it.
 func RemoveBroken(m *manifest.Manifest, b Broken, d Dirs) (changed bool, stuck []Stuck) {
 	for _, sp := range b.shimPaths {
 		if err := os.Remove(sp); err != nil && !os.IsNotExist(err) {
@@ -150,11 +145,9 @@ func RemoveBroken(m *manifest.Manifest, b Broken, d Dirs) (changed bool, stuck [
 	return true, nil
 }
 
-// FindOrphanShims lists the files in binDir that isShim says the tool
-// stamped and no manifest entry names. keep names files that are the tool's
-// without being an install's: itself. Anything isShim does not vouch for is
-// somebody else's and is never listed, and neither is one a program still runs
-// from: a shim a stamp set aside on Windows while it ran.
+// FindOrphanShims lists the files in binDir that isShim vouches for and
+// neither a manifest entry nor keep names. A shim a stamp set aside on Windows
+// while a program ran from it is not listed.
 func FindOrphanShims(m *manifest.Manifest, binDir string, keep []string, isShim func(path string) bool) []string {
 	expected := map[string]bool{}
 	for _, name := range keep {
@@ -307,8 +300,7 @@ func (o OrphanDownload) Package() string { return path.Base(o.Source) }
 
 // FindOrphanDownloads lists the cached assets under downloadsDir whose
 // source and version no manifest entry is on. depth is how many path elements
-// a source has there (3 for "github.com/owner/repo"), which is what says
-// where a source ends and its version dir begins.
+// a source has there (3 for "github.com/owner/repo").
 func FindOrphanDownloads(m *manifest.Manifest, downloadsDir string, depth int) []OrphanDownload {
 	installed := map[string]bool{}
 	for key, e := range m.Extracts {

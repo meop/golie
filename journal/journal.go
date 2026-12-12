@@ -2,15 +2,10 @@
 //
 // The manifest is the commit point: an entry is written only once a package's
 // whole op succeeded, and anything short of that rolls the journal back, so
-// the state directory is left exactly as the op found it and the untouched
-// manifest still describes it. The alternative — writing what happened to
-// survive — is what corrupts state: a sync whose shim create failed on a
-// locked binary used to still record the new version and drop the shim it
-// could not re-point, leaving a manifest that claimed a version that was not
-// on disk and had forgotten a shim that was.
+// the untouched manifest still describes the state directory.
 //
-// This is also why the version a Point moves the version file off is removed
-// only after the manifest write: every undo here restores from it.
+// The version a Point moves the version file off is removed only after the
+// manifest write: every undo here restores from it.
 package journal
 
 import (
@@ -37,9 +32,7 @@ type step struct {
 
 // Did records a mutation. The undo is recorded before the mutation is made:
 // a step that fails can already have destroyed what it was replacing. A nil
-// undo is dropped: some mutations (re-extracting over the dir already
-// installed) have nothing to reverse, and the call sites read better saying
-// so than branching.
+// undo is dropped.
 func (j *Journal) Did(what string, undo func() error) {
 	if undo == nil {
 		return
@@ -52,9 +45,8 @@ func (j *Journal) Len() int { return len(j.steps) }
 
 // Rollback reverses every recorded step, newest first, and returns one error
 // per step it could not undo. It never stops early: the step that resists
-// undoing is typically the very thing that failed the op (a locked file), and
-// letting it strand the steps recorded before it would leave exactly the
-// half-applied state rolling back exists to prevent.
+// undoing is typically what failed the op, and stopping would strand the
+// steps before it.
 func (j *Journal) Rollback() []error {
 	var errs []error
 	for _, s := range slices.Backward(j.steps) {

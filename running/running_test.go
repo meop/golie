@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// the test binary is a running program like any other, on every OS this ships for
 func TestProgramsHasThisOne(t *testing.T) {
 	self, err := os.Executable()
 	if err != nil {
@@ -37,8 +36,8 @@ func TestUnder(t *testing.T) {
 	}
 }
 
-// a program is named by the path it was started from, which can reach its dir through a link the dir asked about
-// does not, or the other way around: macOS's temp dir is one, and so is Windows' short name for a long one
+// a program's path and the dir asked about can differ by a link either way:
+// macOS's temp dir is one, and so is Windows' short name for a long one
 func TestUnderThroughALink(t *testing.T) {
 	real := t.TempDir()
 	link := filepath.Join(t.TempDir(), "link")

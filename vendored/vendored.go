@@ -1,12 +1,9 @@
-// Package vendored keeps a tool another tool vendors for its own use — wedge's
-// mallet and shim templates, gitbin's gh — at that tool's latest release.
+// Package vendored keeps a vendored tool at its latest release.
 //
-// Nothing here goes online behind the user's back. Ensure installs a tool only
-// where there is none, as on a new machine; Refresh is the one call that asks
-// which release is newest, for a command the user runs to mean exactly that.
-// Either way a release is checked before any of it is put in place: its
-// archive against the release's own checksum manifest, and that manifest
-// against its signature when the tool names the key it is signed with.
+// Ensure installs one only where there is none; Refresh is the one call that
+// asks which release is newest. A release is checked before any of it is put
+// in place: its archive against its checksum manifest, and that manifest
+// against its signature when a key is given.
 package vendored
 
 import (
@@ -45,9 +42,8 @@ type Release struct {
 
 // Options tunes Ensure and Refresh. All of it is optional.
 type Options struct {
-	// Keep names entries of the directory that are not the tool's files and
-	// are to be left alone — its own configuration, say. Anything else found
-	// there is removed, so nothing an older release shipped lingers.
+	// Keep names entries of the directory, not the tool's files, to leave
+	// alone. Anything else there is removed.
 	Keep []string
 	// Fetching is called with the archive's name just before a download.
 	Fetching func(archive string)
@@ -104,16 +100,12 @@ func (r Release) Refresh(ctx context.Context, dir string, opts Options) (from, t
 	return from, latest, nil
 }
 
-// Label is how a vendored tool is named in what a tool prints of it: its
-// refresh, its downloads and its doctor all say `vendor - gh`.
+// Label is how a vendored tool is named wherever it is printed.
 func Label(name string) string { return "vendor - " + name }
 
-// Said is a refresh's outcome as every tool that vendors one prints it, in
-// the shape of the tools' other lines, label first and the detail in
-// brackets: `vendor - gh: up to date [2.103.3]`,
-// `vendor - gh: installed [2.103.3]`, `vendor - gh: updated [2.100.0 → 2.103.3]`.
-// label is Label's for a vendored tool, or the caller's own for anything else
-// a refresh moves.
+// Said is a refresh's outcome, label first and the detail in brackets:
+// `vendor - gh: up to date [2.103.3]`, `vendor - gh: installed [2.103.3]`,
+// `vendor - gh: updated [2.100.0 → 2.103.3]`.
 func Said(label, from, to string) string {
 	switch from {
 	case to:
@@ -134,10 +126,9 @@ func (r Release) Latest(ctx context.Context) (string, error) {
 	return strings.TrimPrefix(tag, "v"), nil
 }
 
-// Install makes dir hold release version: every file of it, and nothing else
-// beside what opts.Keep names. The archive is fetched and checked, and each
-// file found in it, before any is put in place, so a release that fails its
-// check fails the command and leaves what was there.
+// Install makes dir hold release version and nothing else beside what
+// opts.Keep names. Nothing is put in place before the archive passes its
+// checks and every file is found in it.
 func (r Release) Install(ctx context.Context, dir, version string, opts Options) error {
 	archiveName, ok := r.Archive(version)
 	if !ok {
@@ -224,7 +215,6 @@ func (r Release) sweep(dir string, keep []string) error {
 	return nil
 }
 
-// findFile returns the path of the file called name somewhere under dir.
 func findFile(dir, name string) (string, error) {
 	var found string
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {

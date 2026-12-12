@@ -34,8 +34,7 @@ func TestSplitJunk(t *testing.T) {
 		{"bun-v1.2.3.4", "bun-v", "1.2.3.4", "", true},
 		{"bun-v1.2.3.4-bun.tar.gz", "bun-v", "1.2.3.4", "-bun.tar.gz", true},
 		{"1.2.3", "", "1.2.3", "", true},
-		// The version doesn't swallow a trailing "." that belongs to the
-		// following extension, not the version itself.
+		// The trailing "." belongs to the extension.
 		{"v1.2.3.zip", "v", "1.2.3", ".zip", true},
 		{"abc", "", "", "", false},
 		{"", "", "", "", false},

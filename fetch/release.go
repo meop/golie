@@ -60,8 +60,8 @@ func Get(ctx context.Context, url string) ([]byte, error) {
 	return body, nil
 }
 
-// SumFor returns the sha256 a checksum manifest (sha256sum's format, as
-// SHA256SUMS and gh's checksums.txt are) lists for file.
+// SumFor returns the sha256 a checksum manifest, in sha256sum's format, lists
+// for file.
 func SumFor(manifest []byte, file string) (string, error) {
 	scanner := bufio.NewScanner(bytes.NewReader(manifest))
 	for scanner.Scan() {

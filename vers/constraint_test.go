@@ -20,8 +20,7 @@ func TestParseConstraint(t *testing.T) {
 		{"14.1.2", 14, 1, PinExact, "14.1.2", false},
 		{"0.56.0", 0, 56, PinExact, "0.56.0", false},
 		{"v0.56.0", 0, 56, PinExact, "0.56.0", false},
-		// A full literal release tag works as a pin input too, not just a
-		// bare version — any leading junk is stripped, not only "v".
+		// Any leading junk is stripped, not only "v".
 		{"bun-v1.2.3.4", 1, 2, PinExact, "1.2.3.4", false},
 		{"b1234", 1234, -1, PinMajor, "1234", false},
 		{"notaversion", 0, 0, 0, "", true},

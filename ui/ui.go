@@ -1,20 +1,9 @@
-// Package ui is the single sink for all console output and prompts. It uses
-// deferred separators: Break requests a blank line, but the blank is only
-// emitted immediately before the next real output. This makes blank-line
-// placement robust — a Break before an iteration that prints nothing leaves no
-// stray blank, consecutive Breaks never stack into a double blank, and a Break
-// with nothing after it produces no trailing blank. Both output and prompt
-// reads flow through here so the deferred separator is honored across the
-// output/input seam (e.g. a menu's read prompt).
+// Package ui is the single sink for console output and prompts. Break requests
+// a blank line that is written only before the next output, so a Break with
+// nothing after it leaves no blank and Breaks never stack. Prompts read through
+// here too, so a pending blank comes before a prompt as well.
 //
-// A tool sets the run-wide state from its flags once, before any output:
-// SetVerbose (-v), SetNonInteractive (--non-interactive), SetAssumeYes (--yes,
-// which Confirm then answers itself), SetPreview (--dry-run, which Gate and
-// PreviewStop stop at) and SetNames (--long-names, --short-names, after which
-// Out, Warn and Pass are silent so a script reads nothing but the names Names
-// writes; Fail, Table and the prompts are not). Gate is the preview table and
-// the question under it, and Failures is the table a mutating command closes
-// with.
+// The Set functions hold run-wide state, set once before any output.
 package ui
 
 import (
@@ -47,10 +36,8 @@ var (
 	pending       bool // a separator was requested
 	answered      bool // a prompt was read since the last StepEnd
 	colorResolver func(role string) func(string) string
-	// mu guards the separator state and writes so non-prompt output emitted from
-	// parallel workers (e.g. download progress) cannot interleave or race the
-	// deferred-separator check. Held only around the output portion of a read,
-	// never across the blocking stdin read itself.
+	// mu guards the separator state and writes, for output from parallel
+	// workers. Never held across a blocking stdin read.
 	mu sync.Mutex
 )
 
@@ -65,14 +52,14 @@ func SetOutput(w io.Writer) {
 // SetErrOutput redirects Verbose's output (tests).
 func SetErrOutput(w io.Writer) { errOut = w }
 
-// SetVerbose turns Verbose's lines on (-v).
+// SetVerbose turns Verbose's lines on.
 func SetVerbose(v bool) { verbose = v }
 
-// SetAssumeYes makes Confirm answer yes itself (--yes).
+// SetAssumeYes makes Confirm answer yes itself.
 func SetAssumeYes(v bool) { assumeYes = v }
 
-// SetPreview marks the run a preview (--dry-run): Gate and PreviewStop stop
-// at the point a change would start.
+// SetPreview marks the run a preview: Gate and PreviewStop stop where a change
+// would start.
 func SetPreview(v bool) { preview = v }
 
 // NamesMode is how a command asked for names alone.
@@ -81,9 +68,9 @@ type NamesMode int
 const (
 	// NamesOff is a run that prints its usual output.
 	NamesOff NamesMode = iota
-	// NamesLong is one name per line (--long-names).
+	// NamesLong is one name per line.
 	NamesLong
-	// NamesShort is every name on one line, space-separated (--short-names).
+	// NamesShort is every name on one line, space-separated.
 	NamesShort
 )
 
@@ -98,19 +85,16 @@ func NamesFlags(long, short bool) NamesMode {
 	return NamesOff
 }
 
-// SetNames sets whether the run is for names alone. That output is for a
-// script to read, so nothing but names may be in it: Out, Warn and Pass go
-// silent, not even the line saying there are none, which a script would
-// otherwise have to recognise by its wording. Fail still prints, and so do
-// a table and a prompt, which no names-only command shows.
+// SetNames sets whether the run is for names alone: Out, Warn and Pass go
+// silent, even for an empty result, so the output holds nothing but names.
+// Fail, Table and prompts still print.
 func SetNames(mode NamesMode) { names = mode }
 
 // NamesOnly reports whether the run was asked for names alone.
 func NamesOnly() bool { return names != NamesOff }
 
-// Names writes the names in the format SetNames asked for, and nothing at all
-// when there are none: an empty result is empty output. It writes nothing
-// when the run was not asked for names.
+// Names writes the names in the format SetNames asked for: nothing when there
+// are none, or when the run is not for names.
 func Names(list []string) {
 	if len(list) == 0 {
 		return
@@ -127,8 +111,7 @@ func Names(list []string) {
 	}
 }
 
-// Verbose writes a line to stderr under -v: what a tool does on its own, such
-// as checking and syncing what it vendors, which is otherwise silent.
+// Verbose writes a line to stderr when SetVerbose is on.
 func Verbose(format string, args ...any) {
 	if !verbose {
 		return
@@ -144,26 +127,21 @@ func SetInput(r io.Reader) {
 	interactiveOverride = true
 }
 
-// interactiveOverride records that input was redirected by a caller (tests),
-// where prompts are expected to work off the substituted reader.
+// interactiveOverride makes a reader substituted by SetInput count as
+// interactive.
 var interactiveOverride bool
 
-// forcedNonInteractive records that a caller (--non-interactive) has said
-// nobody's there to answer, regardless of what stdin looks like — a TTY check
-// alone can't tell "a human is running this" from "a script is running this
-// from inside its own interactive shell," which is exactly the case for a
-// tool that shells out to it as one step of a larger, non-interactive plan.
+// forcedNonInteractive overrides the TTY check, which cannot tell a person
+// from a script run inside an interactive shell.
 var forcedNonInteractive bool
 
-// SetNonInteractive forces Interactive to report false, overriding the TTY
-// check. Meant for a caller that knows nobody can answer a prompt even though
-// stdin happens to be a terminal (inherited from an interactive parent).
+// SetNonInteractive forces Interactive to report false, for a terminal stdin
+// nobody will answer.
 func SetNonInteractive(v bool) { forcedNonInteractive = v }
 
-// Interactive reports whether there is someone to answer a prompt. Without it a
-// menu read hits EOF, and ReadSingle's empty-input default would pick item 1 —
-// choosing on the user's behalf in a script. A char-device test is not enough:
-// /dev/null is one, so a redirect from it would read as a terminal.
+// Interactive reports whether there is someone to answer a prompt. Without one
+// a menu read hits EOF, and ReadSingle's empty default would pick item 1. A
+// char-device test is not enough: /dev/null is one.
 func Interactive() bool {
 	if forcedNonInteractive {
 		return false
@@ -185,12 +163,8 @@ func Reset() {
 	pending = false
 }
 
-// StepEnd closes the step a prompt opened. The lines an answer lets through
-// follow it with no blank (see Prompt), so a loop that prompts per item calls
-// StepEnd as it moves to the next one: when anything was read since the last
-// call, the next item's output starts after a blank instead of running on
-// under the previous answer's. Without a read in between it does nothing, so
-// items that never prompt stay one block.
+// StepEnd asks for a blank when a prompt was answered since the last call, so
+// a per-item loop's next item does not run on under the answer's output.
 func StepEnd() {
 	mu.Lock()
 	a := answered
@@ -216,9 +190,8 @@ func Bytes(n int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
-// Break requests a blank line before the next output. It is deferred and
-// idempotent: it does nothing until real output follows, and repeated calls
-// collapse to a single blank.
+// Break requests a blank line before the next output. Nothing prints unless
+// output follows, and repeated calls collapse to one blank.
 func Break() {
 	mu.Lock()
 	defer mu.Unlock()
@@ -227,13 +200,12 @@ func Break() {
 	}
 }
 
-// w-prefixed helpers write to out, ignoring write errors (stdout writes do not
-// meaningfully fail, and the original stdout-based code ignored them too).
+// Writes to stdout do not meaningfully fail.
 func wln(args ...any)               { _, _ = fmt.Fprintln(out, args...) }
 func wf(format string, args ...any) { _, _ = fmt.Fprintf(out, format, args...) }
 func ws(s string)                   { _, _ = fmt.Fprint(out, s) }
 
-// flush emits a deferred blank if one is pending. Callers must hold mu.
+// Callers must hold mu.
 func flush() {
 	if pending {
 		wln()
@@ -310,12 +282,8 @@ func ReadLine(prompt string) string {
 	return strings.TrimSpace(s)
 }
 
-// ReadSecret reads a single line without echoing it to the terminal — for a
-// token or password, where relying on the caller to send a clean EOF (as a
-// raw stdin pipe requires) is exactly the kind of thing that hangs when they
-// don't. Falls back to a plain line read when input has been redirected
-// (tests): a substituted reader isn't a real terminal, so there's nothing for
-// a raw-mode password read to attach to.
+// ReadSecret reads a line without echoing it. A reader substituted by SetInput
+// is read plainly, having no terminal to put in raw mode.
 func ReadSecret(prompt string) (string, error) {
 	mu.Lock()
 	flush()
@@ -334,11 +302,8 @@ func ReadSecret(prompt string) (string, error) {
 	return string(b), err
 }
 
-// ReadSingle reads a single-item selection. Empty input selects item 1;
-// entering 0 or any input that is not a single positive integer returns
-// ErrSkip. The whole line must parse — "2 5" is rejected as garbage, not
-// salvaged to 2 — matching parseMultiSelect's whole-line validation so every
-// prompt swallows unrecognized input to the same safe default.
+// ReadSingle reads a single-item selection. Empty input selects item 1; a line
+// that is not one positive integer returns ErrSkip.
 func ReadSingle(label string) (int, error) {
 	s := ReadLine(label + " [empty=1] (0=skip): ")
 	if s == "" {
@@ -351,25 +316,16 @@ func ReadSingle(label string) (int, error) {
 	return idx, nil
 }
 
-// Prompt runs an interactive prompt as the start of a step: exactly one blank
-// line before it, from a deferred Break, so a prompt at the very start of
-// output has none and a pending blank is never doubled. The answer and the
-// output it lets through are the same step, so nothing follows it: that output
-// starts on the line right below the answer, as it does under Confirm. The
-// selection menus (asset/config) run through here, so the blank before them
-// lives in exactly one place. body performs the prompt's prints and reads,
-// including any multi-step reads.
+// Prompt runs body, the prompt's prints and reads, as the start of a step: one
+// blank line before it and none after.
 func Prompt[T any](body func() (T, error)) (T, error) {
 	Break()
 	return body()
 }
 
-// Menu prints a selection menu: the header (prefixed with "<label>: " when label
-// is non-empty so the prompt names its package) followed by each pre-formatted
-// item as a numbered line. It is meant to be called at the top of a Prompt body.
-// Every menu is a prompt, so it brings its one blank line, which a menu shown
-// again inside the same Prompt (a "show more") needs and the first one shares
-// with Prompt's.
+// Menu prints header, prefixed with "<label>: " when label is non-empty, and
+// the items numbered from 1. It asks for its own blank, so a menu shown again
+// inside one Prompt gets one too.
 func Menu(label, header string, items []string) {
 	Break()
 	if label != "" {
@@ -381,18 +337,10 @@ func Menu(label, header string, items []string) {
 	}
 }
 
-// Confirm prints "msg [[y]/n]: " with exactly one blank line before it and
-// none after, and returns true for empty, "y", or "yes". It is the bail point
-// of a gate: whatever follows (the operation's progress lines, or `add`'s shim
-// creation) is the work the user just opted into, the same step as the answer,
-// so it starts on the line right below it, as after any Prompt.
-//
-// With SetAssumeYes it answers yes without showing the line: the work starts a
-// new step after a blank, the confirm line's, or with no confirm line, its own.
-//
-// With nobody to answer (see Interactive) it says so and returns false: a read
-// there hits EOF, and an empty answer is yes, so it would otherwise confirm on a
-// script's behalf. --yes is how a script says yes, and never reaches here.
+// Confirm asks "msg [[y]/n]: " after one blank line and none after, and returns
+// true for empty, "y" or "yes". With SetAssumeYes it answers yes without the
+// line, the blank still asked for. With nobody to answer (see Interactive) it
+// says so and returns false, since an empty answer is yes.
 func Confirm(msg string) bool {
 	Break()
 	if assumeYes {
@@ -403,8 +351,7 @@ func Confirm(msg string) bool {
 		return false
 	}
 	s := strings.ToLower(ReadLine(msg + " [[y]/n]: "))
-	// The work a yes lets through is this step, not the next one, so the
-	// answer does not end it for StepEnd.
+	// What a yes lets through is this step, so StepEnd does not count it.
 	mu.Lock()
 	answered = false
 	mu.Unlock()
@@ -490,9 +437,8 @@ func Table(headers []string, rows [][]string, colColors []func(string) string) {
 // preview table followed by silence is indistinguishable from a hang.
 const PreviewMsg = "dry run, no changes made"
 
-// PreviewStop is the place a preview stops. In a preview (SetPreview) it says
-// PreviewMsg, a step of its own, and returns true; otherwise it does nothing
-// and returns false.
+// PreviewStop, in a preview, prints PreviewMsg as a step of its own and returns
+// true; otherwise it returns false.
 func PreviewStop() bool {
 	if !preview {
 		return false
@@ -502,10 +448,8 @@ func PreviewStop() bool {
 	return true
 }
 
-// Gate renders the "here's what I'm going to do" table and then, unless this is
-// a preview, asks confirmMsg. It returns true only when the user opts in: a
-// preview and a declined prompt both return false, which tells the caller to
-// stop. It is the one gate every mutating command shows before doing work.
+// Gate shows the table and, unless this is a preview, asks confirmMsg. It
+// returns true only when the user opts in.
 func Gate(headers []string, rows [][]string, colColors []func(string) string, confirmMsg string) bool {
 	Table(headers, rows, colColors)
 	if PreviewStop() {
@@ -514,26 +458,18 @@ func Gate(headers []string, rows [][]string, colColors []func(string) string, co
 	return Confirm(confirmMsg)
 }
 
-// Failure is one item that did not make it into a mutating command's success
-// count, paired with why, so the reason is still on screen when the run ends
-// rather than wherever its inline line scrolled to.
+// Failure is an item a mutating command did not complete, and why.
 type Failure struct {
 	Name   string
 	Reason string
 }
 
-// Failures closes a mutating command with what failed and why: a "✗ N <noun>(s)
-// failed" line and a name/reason table under it, instead of a Fail line at
-// each failure, so the reason is not printed twice. noun is singular
-// ("package", "component"). It is a step of its own, so it asks for its blank
-// before it, none when nothing has printed yet, and none after.
+// Failures prints "✗ N <noun>(s) failed" and a name/reason table, as a step of
+// its own. noun is singular.
 //
-// order is the names as the user typed them, which the rows keep. A failure
-// ranks at the first entry of order equal to its name, and, when base is not
-// nil, at the first whose base is its name's base ("rg@15" typed as "rg"), and
-// after every entry when neither; ties keep the order given. base is how a tool
-// says what a name is the same package as, so what a pin looks like is the
-// tool's. With no order (a run over everything installed) the rows are by name.
+// Rows follow order, the names as typed: a failure ranks at the first entry
+// equal to its name, else, when base is not nil, the first with its name's
+// base, else after every entry. With no order the rows are by name.
 func Failures(noun string, items []Failure, order []string, base func(string) string) {
 	if len(items) == 0 {
 		return

@@ -35,9 +35,8 @@ func (l PinLevel) String() string {
 }
 
 // ParseConstraint parses a version string into a Constraint. Any leading
-// junk is stripped via SplitJunk — not just a "v" prefix — so a full
-// literal release tag (e.g. bun's "bun-v1.2.3.4", llama.cpp's "b1234") works
-// as a pin input too, not just a bare version.
+// junk is stripped via SplitJunk, so a full release tag ("bun-v1.2.3.4",
+// "b1234") works as a pin too.
 func ParseConstraint(s string) (Constraint, error) {
 	_, ver, trailing, ok := SplitJunk(s)
 	if !ok {

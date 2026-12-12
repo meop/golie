@@ -1,7 +1,6 @@
-// Package manifest is the record a tool keeps of what it installed: one file,
-// one entry per install, written only once an install is whole. gitbin and goup
-// keep the same file, so everything that reads it — list, sync, remove, tidy —
-// reads one contract.
+// Package manifest is the record of what a tool installed: one file, one entry
+// per install, written only once an install is whole. Its JSON field names are
+// a contract.
 package manifest
 
 import (
@@ -12,22 +11,17 @@ import (
 	"strings"
 )
 
-// Entry records one install. Its release assets are overlaid (in Assets
-// order, later wins on a path collision) into a single extract dir, so bins
-// and fonts are flat maps over that combined tree rather than per asset.
-// Assets is kept so the same set can be downloaded and overlaid again.
+// Entry records one install. Its assets are overlaid, in Assets order with the
+// later winning, into one extract dir, so bins and fonts are flat maps over
+// that tree.
 //
-// Pin is how far the install may move — "latest", "major", "minor" or
-// "fixed" — and Version is the release it is on now. What it is pinned to is
-// in its key ("fzf@14"), not here. Tag is that release's tag as its repo
-// spells it ("rust-v0.167.0" for codex's 0.167.0), so the same release can be
-// fetched again without turning the version back into a tag. An entry written
-// before tags were recorded has none.
+// Pin is how far the install may move and Version the release it is on; what
+// it is pinned to is in its key ("fzf@14"). Tag is the release's tag as its
+// repo spells it ("rust-v0.167.0"), so it is fetched again without turning the
+// version back into a tag. Tag may be empty.
 //
-// BinDeclined and FontDeclined are the discovered artifacts the user did not
-// select. With the selected ones they are everything discovered at install
-// time, which is what tells "the user wanted a subset" from "the release
-// gained a binary" the next time the package moves.
+// BinDeclined and FontDeclined are what was discovered and not selected, which
+// tells "the user wanted a subset" from "the release gained a binary".
 type Entry struct {
 	Pin          string            `json:"pin"`
 	Version      string            `json:"version"`
@@ -47,8 +41,7 @@ func (e Entry) AllBins() map[string]string { return e.Bin }
 func (e Entry) AllFonts() map[string]string { return e.Font }
 
 // DiscoveredBins is every bin key discovered at install time: the selected
-// ones and the declined ones. An entry written before declines were recorded
-// has only the selected.
+// ones and the declined ones.
 func (e Entry) DiscoveredBins() []string {
 	keys := make([]string, 0, len(e.Bin)+len(e.BinDeclined))
 	for _, binKey := range e.Bin {

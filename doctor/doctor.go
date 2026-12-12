@@ -1,7 +1,6 @@
-// Package doctor prints a tool's doctor command, the same in every tool built
-// on golie: the tool's name over a rule, then one line a check,
-// `[PASS] label — detail`, and a vendored tool labelled and versioned as
-// its refresh says it.
+// Package doctor prints a doctor command: the tool's name over a rule, then
+// one line a check, `[PASS] label — detail`, and a vendored tool labelled and
+// versioned as its refresh says it.
 package doctor
 
 import (
@@ -39,9 +38,8 @@ func Present(version, path string) string {
 	return fmt.Sprintf("present [%s] — %s", version, path)
 }
 
-// Vendored checks that dir holds a whole release of the tool name, labelled
-// as refresh labels it, and says which, or that refresh, the command named,
-// puts one there.
+// Vendored checks that dir holds a whole release of the tool name, and says
+// which, or that refresh, the command named, puts one there.
 func Vendored(name string, r vendored.Release, dir, refresh string) {
 	if v := r.Installed(dir); v != "" {
 		Pass(vendored.Label(name), Present(v, dir))

@@ -15,7 +15,7 @@ func read(t *testing.T, name string) []byte {
 	return b
 }
 
-// a real release's manifest and signature, as wedge 0.5.4's pipeline made them
+// a real release's manifest and signature
 func TestAReleaseManifestVerifiesWithTheReleaseKey(t *testing.T) {
 	sums, signature := read(t, "wedge-0.5.4.SHA256SUMS"), read(t, "wedge-0.5.4.SHA256SUMS.sig")
 	if err := Verify(ReleaseKey, sums, signature); err != nil {

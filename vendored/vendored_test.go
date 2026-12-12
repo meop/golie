@@ -17,8 +17,7 @@ import (
 	"github.com/meop/golie/internal/testsign"
 )
 
-// archive builds a tar.gz nesting each file under a versioned folder, the way
-// a release packs them.
+// archive nests each file under a versioned folder, as a release does.
 func archive(t *testing.T, version string, files map[string]string) []byte {
 	t.Helper()
 	var buf bytes.Buffer

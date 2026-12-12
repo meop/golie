@@ -11,9 +11,8 @@ import (
 	"github.com/gofrs/flock"
 )
 
-// Check attempts a single non-blocking acquisition of the lock at path to
-// detect whether another process of tool is running. It returns nil when the
-// lock is free.
+// Check tries the lock at path once, without blocking, and returns nil when
+// it is free.
 func Check(path, tool string) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil

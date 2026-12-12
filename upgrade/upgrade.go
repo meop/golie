@@ -1,16 +1,11 @@
 // Package upgrade is a tool upgrading itself from its own GitHub releases.
 //
-// Everything it asks of GitHub is a plain page or release download — never
-// the API, which is rate limited and would want a token, and never the gh
-// CLI. The newest release is read from where the release page's "latest"
-// address redirects, and an archive is checked against that release's own
+// GitHub is asked only for plain pages and downloads, never the API, which is
+// rate limited and wants a token. An archive is checked against its release's
 // SHA256SUMS before the running binary is replaced.
 //
-// A tool that names the directory its installer puts it in upgrades only the
-// copy there. One that runs from anywhere else was put there by something
-// else — a package manager, go install, a build — and that is what upgrades
-// it: replacing it in place would leave whatever installed it describing a
-// binary that is no longer the one it installed.
+// With Dir set, only the copy there is upgraded: a copy anywhere else belongs
+// to whatever put it there.
 package upgrade
 
 import (
@@ -38,11 +33,11 @@ type Self struct {
 	// wherever it runs.
 	Dir string
 	// Path returns the running binary. Leave it nil for the process's own
-	// executable; a test names a file of its own.
+	// executable.
 	Path func() (string, error)
 	// Key is the armored OpenPGP key the release's SHA256SUMS is signed with,
-	// in SHA256SUMS.sig beside it: sig.ReleaseKey for a meop tool. Leave it
-	// nil for a release that is not signed.
+	// in SHA256SUMS.sig beside it. Leave it nil for a release that is not
+	// signed.
 	Key []byte
 }
 
@@ -58,11 +53,9 @@ func (e *NotSelfInstalledError) Error() string {
 	return fmt.Sprintf("not self installed: running from %s, not %s", e.Running, e.Installed)
 }
 
-// Check says whether the running binary is one Install may replace: any, for
-// a tool that names no Dir, and otherwise only the one in Dir, however it was
-// reached. It is a *NotSelfInstalledError when not, for the tool to say in
-// its own words. It asks nothing of the network, so a tool calls it before it
-// asks which release is newest.
+// Check says whether Install may replace the running binary: any when Dir is
+// empty, otherwise only the one in Dir, however it was reached. It returns a
+// *NotSelfInstalledError when not, and asks nothing of the network.
 func (s Self) Check() error {
 	_, err := s.path()
 	return err
@@ -92,10 +85,8 @@ func (s Self) path() (string, error) {
 	return self, nil
 }
 
-// sameFile says whether two paths name one file. It is asked of the files
-// and not their names, so a symlink to the installed binary, or a path spelt
-// in another case on Windows, is still that binary; a path with nothing at it
-// is no file at all.
+// sameFile compares files, not names, so a symlink or a path in another case
+// on Windows still matches; a path with nothing at it matches nothing.
 func sameFile(a, b string) bool {
 	ai, err := os.Stat(a)
 	if err != nil {
@@ -121,9 +112,8 @@ func (s Self) LatestTag(ctx context.Context) (string, error) {
 	return tag, nil
 }
 
-// Asset is the archive of release tag for this machine, as a goreleaser
-// pipeline names it: "<name>-<version>-<os>-<arch>", a zip on windows and a
-// tar.gz elsewhere.
+// Asset is the archive of release tag for this machine:
+// "<name>-<version>-<os>-<arch>", a zip on windows and a tar.gz elsewhere.
 func (s Self) Asset(tag string) string {
 	ext := ".tar.gz"
 	if runtime.GOOS == "windows" {
@@ -133,9 +123,9 @@ func (s Self) Asset(tag string) string {
 }
 
 // Install fetches release tag's archive for this machine, checks it against
-// the release's own checksum manifest, and puts the binary in it where the
-// running one is. Nothing is fetched for a copy Check refuses. fetching, when
-// not nil, is called with the archive's name just before the download.
+// the release's checksum manifest, and puts its binary where the running one
+// is. Nothing is fetched for a copy Check refuses. fetching, when not nil, is
+// called with the archive's name before the download.
 func (s Self) Install(ctx context.Context, tag string, fetching func(asset string)) error {
 	self, err := s.path()
 	if err != nil {
@@ -194,10 +184,9 @@ func ReleaseSum(ctx context.Context, base, sums string, key []byte, asset string
 	return fetch.SumFor(manifest, asset)
 }
 
-// replaceSelf moves src to dst, the running binary. Windows will not let a
-// running executable be overwritten, but it will let it be renamed: the old
-// one is moved aside first, and put back if the new one will not go in. What
-// is left aside is removed by the next upgrade, once nothing is running it.
+// replaceSelf moves src to dst, the running binary. Windows will not overwrite
+// a running executable but will rename it, so the old one is moved aside, and
+// put back if the new one will not go in; the next upgrade removes it.
 func replaceSelf(src, dst string) error {
 	if runtime.GOOS != "windows" {
 		return os.Rename(src, dst)
@@ -213,7 +202,6 @@ func replaceSelf(src, dst string) error {
 	return nil
 }
 
-// findFile returns the path of the file called name somewhere under dir.
 func findFile(dir, name string) (string, error) {
 	var found string
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {

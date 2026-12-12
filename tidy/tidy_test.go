@@ -72,8 +72,6 @@ func TestHealthyStateHasNothingToTidy(t *testing.T) {
 	}
 }
 
-// an install whose extract dir is gone loses its shims, its download and its
-// entry, and its package's source only with the last install of it
 func TestBrokenMissingExtract(t *testing.T) {
 	m, d := state(t)
 	if err := os.RemoveAll(filepath.Join(d.Extracts, "fzf@14")); err != nil {
@@ -98,8 +96,6 @@ func TestBrokenMissingExtract(t *testing.T) {
 	}
 }
 
-// an install missing one shim forgets that shim and stays; missing all of
-// them it goes, extract dir and all
 func TestBrokenMissingShims(t *testing.T) {
 	m, d := state(t)
 	if err := os.Remove(filepath.Join(d.Bin, "fzf-tmux")); err != nil {
@@ -149,8 +145,7 @@ func TestOrphanShims(t *testing.T) {
 	}
 }
 
-// a shim a stamp set aside while a program ran from it is not offered: windows would refuse it, every tidy, until the
-// program stopped
+// windows refuses to delete it until the program stops
 func TestOrphanShimsLeavesOneAProgramRunsFrom(t *testing.T) {
 	m, d := state(t)
 	aside := filepath.Join(d.Bin, ".pwsh.exe.30268.old")
@@ -195,8 +190,8 @@ func TestOrphanExtracts(t *testing.T) {
 	}
 }
 
-// where a source ends under download/ is the tool's to say: three elements
-// for a github repo, two for go.dev/dl
+// depth says where a source ends: three elements for a github repo, two for
+// go.dev/dl
 func TestOrphanDownloads(t *testing.T) {
 	m, d := state(t)
 	touch(t, filepath.Join(d.Downloads, "github.com", "junegunn", "fzf", "0.69.0", "old.tar.gz"))
@@ -328,7 +323,6 @@ func runningNow(t *testing.T, paths ...string) {
 	t.Cleanup(func() { programs = was })
 }
 
-// a server started from the version an upgrade replaced keeps it, until a tidy once it has stopped
 func TestPruneInstallKeepsAVersionAProgramRunsFrom(t *testing.T) {
 	m, d := state(t)
 	key := filepath.Join(d.Extracts, "delish")

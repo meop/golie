@@ -135,8 +135,7 @@ func extractTarGz(archive, destDir string, strip int) error {
 			}
 		case tar.TypeXGlobalHeader, tar.TypeXHeader:
 		default:
-			// go's archives are plain files and directories; a link would be
-			// something this was not written to place safely
+			// a link is not placed safely
 			return fmt.Errorf("archive entry %q has an unsupported type", hdr.Name)
 		}
 	}

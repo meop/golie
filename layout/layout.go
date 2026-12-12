@@ -1,21 +1,17 @@
-// Package layout names the entries of a tool's state directory (~/.gitbin,
-// ~/.goup). Every tool lays out the shared entries the same way,
-// which is what lets one tidy clean any of them. golie owns the entries
-// marked below; each tool adds only what it alone needs (gitbin:
-// registry/<source>/*.toml and token/<host>).
+// Package layout names the entries of a tool's state directory. Every tool
+// lays them out the same way, so one tidy cleans any of them, and adds only
+// what it alone needs.
 //
-//	bin/                          golie  the tool and its shims; the one dir on PATH
-//	vendor/wedge/                 golie  mallet and its templates; never on PATH
-//	extract/<key>/<version>/      golie  one version of one install, unpacked
-//	extract/<key>/version         golie  the pointer file naming the version installed, which shims are stamped through
-//	extract/<key>/.<version>.new  golie  a version being unpacked; never there between ops
-//	download/<source>/<version>/  golie  the release assets it was unpacked from
-//	manifest.json                 golie  what is installed, and what is needed to fetch it again
-//	.lock                         golie  one process at a time
-//	config.toml                   golie  optional user preferences; each tool defines its keys
-//	cache/                        golie  disposable HTTP response cache
-//	registry/<source>/*.toml      gitbin only
-//	token/<host>                  gitbin only
+//	bin/                          the tool and its shims; the one dir on PATH
+//	vendor/wedge/                 mallet and its templates; never on PATH
+//	extract/<key>/<version>/      one version of one install, unpacked
+//	extract/<key>/version         the pointer file shims are stamped through
+//	extract/<key>/.<version>.new  a version being unpacked; never there between ops
+//	download/<source>/<version>/  the release assets it was unpacked from
+//	manifest.json                 what is installed, and what is needed to fetch it again
+//	.lock                         one process at a time
+//	config.toml                   optional user preferences; each tool defines its keys
+//	cache/                        disposable HTTP response cache
 package layout
 
 import (

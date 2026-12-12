@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// a file nothing runs from is not held, and asking leaves it where it was
+// asking leaves the file where it was
 func TestHeldNotForAFileNothingRunsFrom(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tool.exe")
 	if err := os.WriteFile(path, []byte("x"), 0o755); err != nil {
@@ -21,8 +21,7 @@ func TestHeldNotForAFileNothingRunsFrom(t *testing.T) {
 	}
 }
 
-// the test binary runs from its file: windows holds it, set aside under another name as a stamp sets a shim aside,
-// and nothing else does
+// windows holds it even set aside under another name; nothing else does
 func TestHeldTheRunningProgramsFile(t *testing.T) {
 	self, err := os.Executable()
 	if err != nil {

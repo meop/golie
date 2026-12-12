@@ -1,6 +1,5 @@
-// Package wedge is the release of wedge — the shim templates and their mallet
-// stamper — that a tool built on golie stamps its shims with: wedge's latest,
-// vendored in the tool's own directory.
+// Package wedge is the vendored release of wedge: the shim templates and their
+// mallet stamper.
 package wedge
 
 import (
@@ -10,13 +9,12 @@ import (
 	"github.com/meop/golie/vendored"
 )
 
-// ReleasesURL is wedge's release page. It is a var, not a const, so a test can
-// point it at a local server.
+// ReleasesURL is wedge's release page. A var so a test can point it at a local
+// server.
 var ReleasesURL = "https://github.com/meop/wedge/releases/"
 
-// Key is the key wedge's SHA256SUMS is signed with. A var so a tool's own test
-// can serve an unsigned release, with nil: the signature check itself is
-// tested here, in vendored.
+// Key is the key wedge's SHA256SUMS is signed with. A var so a test can serve
+// an unsigned release, with nil.
 var Key = sig.ReleaseKey
 
 // Release is wedge as it applies to goos/goarch: its archive there, the files

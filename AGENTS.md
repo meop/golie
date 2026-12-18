@@ -22,10 +22,10 @@ them on another os.
 
 ## Publishing
 
-Bump the version in `VERSION` and push to `main`. The pipeline (`.github/workflows/pipeline.yaml`) skips the rest if
-`v<VERSION>` already exists, then validates (fmt) and tests on every platform and architecture gitbin and goup ship for,
-then creates a GPG-signed tag `v<VERSION>`. The tag is the release: a Go module needs nothing else. A prerelease version
-publishes from an `rc-` branch. A tool picks a release up with `go get github.com/meop/golie@v<VERSION>`.
+Releases follow the `git` skill: the version bump goes in the commit with the change, CI tags and publishes a version
+that has no tag yet, a stable version from `main` and a pre-release version only from its `rc-<version>` branch. Here
+the version is in `VERSION`, and the signed tag is the release: a Go module needs nothing else, and a tool picks it up
+with `go get github.com/meop/golie@v<VERSION>`.
 
 ## Where the code misleads
 
